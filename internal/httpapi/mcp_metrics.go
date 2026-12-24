@@ -15,22 +15,24 @@ import (
 	"github.com/fardannozami/siar/internal/store"
 )
 
-// settleTime: angka post masih naik cepat dan data Instagram bisa terlambat 48 jam.
+// settleTime: angka post masih naik cepat dan data platform bisa terlambat 48 jam.
 const settleTime = 48 * time.Hour
 
 var postMetricNames = []string{"views", "reach", "likes", "comments", "saves", "shares", "interactions", "engagement_rate",
-	"avg_watch_seconds", "total_watch_seconds", "skip_rate", "follows", "profile_visits"}
+	"avg_watch_seconds", "total_watch_seconds", "skip_rate", "follows", "profile_visits", "reposts", "quotes"}
+
+var postFormats = []string{"reel", "feed", "thread"}
 
 type (
 	measuredView struct {
 		ID        string             `json:"media_id"`
-		Format    string             `json:"format" jsonschema:"reel atau feed (foto dan carousel)"`
+		Format    string             `json:"format" jsonschema:"Instagram: reel atau feed (foto dan carousel); Threads: thread"`
 		Caption   string             `json:"caption"`
 		URL       string             `json:"url,omitempty"`
 		CreatedAt string             `json:"created_at"`
 		Weekday   string             `json:"weekday"`
 		Fresh     bool               `json:"fresh,omitempty" jsonschema:"true bila umurnya di bawah 48 jam; angkanya masih naik dan belum adil dibandingkan"`
-		Metrics   provider.Metrics   `json:"metrics" jsonschema:"angka sejak terbit. engagement_rate = interactions dibagi reach, dalam persen; skip_rate = persen penonton yang melewati 3 detik pertama reel, makin kecil makin baik. Metrik yang tidak ada berarti tidak disediakan untuk jenis post itu, bukan nol"`
+		Metrics   provider.Metrics   `json:"metrics" jsonschema:"angka sejak terbit. engagement_rate = interactions dibagi reach (atau dibagi views di platform yang tidak memberi reach), dalam persen; jangan membandingkannya antarplatform; skip_rate = persen penonton yang melewati 3 detik pertama reel, makin kecil makin baik. Metrik yang tidak ada berarti tidak disediakan untuk jenis post itu, bukan nol"`
 		VsTypical map[string]float64 `json:"vs_typical,omitempty" jsonschema:"nilai dibagi median post sejenis di akun ini; 2 = dua kali biasanya, 0.5 = setengahnya"`
 	}
 	typicalView struct {
@@ -47,9 +49,9 @@ type (
 	}
 	compareIn struct {
 		ChannelID string `json:"channel_id"`
-		Metric    string `json:"metric,omitempty" jsonschema:"dasar urutan: views (bawaan), reach, likes, comments, saves, shares, interactions, engagement_rate, avg_watch_seconds, total_watch_seconds, skip_rate, follows, atau profile_visits"`
+		Metric    string `json:"metric,omitempty" jsonschema:"dasar urutan: views (bawaan), reach, likes, comments, saves, shares, interactions, engagement_rate, avg_watch_seconds, total_watch_seconds, skip_rate, follows, profile_visits, reposts, atau quotes. Yang tersedia berbeda per platform"`
 		Order     string `json:"order,omitempty" jsonschema:"desc (bawaan) atau asc"`
-		Format    string `json:"format,omitempty" jsonschema:"reel atau feed; kosong = semua"`
+		Format    string `json:"format,omitempty" jsonschema:"reel, feed, atau thread; kosong = semua"`
 		Since     string `json:"since,omitempty" jsonschema:"RFC 3339; hanya post sejak waktu ini"`
 		Limit     int    `json:"limit,omitempty" jsonschema:"bawaan 20, maksimal 50"`
 	}
@@ -68,7 +70,7 @@ type (
 		From      string           `json:"from"`
 		To        string           `json:"to"`
 		Followers int              `json:"followers" jsonschema:"jumlah pengikut saat ini"`
-		Metrics   provider.Metrics `json:"metrics" jsonschema:"mencakup semua konten termasuk story dan iklan. reach dan accounts_engaged menghitung akun unik dan berupa perkiraan. lost_followers = berhenti mengikuti atau keluar dari Instagram"`
+		Metrics   provider.Metrics `json:"metrics" jsonschema:"di Instagram mencakup semua konten termasuk story dan iklan. profile_views = kunjungan profil (Threads). reach dan accounts_engaged menghitung akun unik dan berupa perkiraan. lost_followers = berhenti mengikuti atau menutup akunnya"`
 		Previous  provider.Metrics `json:"previous" jsonschema:"rentang sepanjang itu tepat sebelumnya"`
 		ChangePct provider.Metrics `json:"change_percent" jsonschema:"perubahan terhadap previous"`
 	}
@@ -78,7 +80,7 @@ func (s *Server) metricTools(srv *toolbox, u store.User) {
 	yes := true
 	fetch := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &yes}
 
-	tool(srv, "get_post_metrics", "Metrik satu post Instagram (tayangan, jangkauan, interaksi, waktu tonton Reel, dan lainnya) dibandingkan dengan post lain yang sejenis di akun yang sama.", fetch,
+	tool(srv, "get_post_metrics", "Metrik satu post di platform (tayangan, interaksi, serta jangkauan dan waktu tonton bila tersedia) dibandingkan dengan post lain yang sejenis di akun yang sama.", fetch,
 		func(ctx context.Context, in postMetricsIn) (out postMetricsOut, err error) {
 			if in.MediaID == "" {
 				return out, fail(http.StatusUnprocessableEntity, "media_id wajib diisi")
@@ -105,7 +107,7 @@ func (s *Server) metricTools(srv *toolbox, u store.User) {
 			}
 			return out, nil
 		})
-	tool(srv, "compare_posts", "Urutkan post Instagram terbaru menurut satu metrik, lengkap dengan semua metriknya dan median per jenis post. Pakai ini untuk mencari post terbaik atau terburuk dan polanya.", fetch,
+	tool(srv, "compare_posts", "Urutkan post terbaru di satu akun menurut satu metrik, lengkap dengan semua metriknya dan median per jenis post. Pakai ini untuk mencari post terbaik atau terburuk dan polanya.", fetch,
 		func(ctx context.Context, in compareIn) (out compareOut, err error) {
 			in.Metric, in.Order = cmp.Or(in.Metric, "views"), cmp.Or(in.Order, "desc")
 			msg := ""
@@ -114,8 +116,8 @@ func (s *Server) metricTools(srv *toolbox, u store.User) {
 				msg = "metric harus salah satu dari " + strings.Join(postMetricNames, ", ")
 			case in.Order != "desc" && in.Order != "asc":
 				msg = "order harus desc atau asc"
-			case in.Format != "" && in.Format != "reel" && in.Format != "feed":
-				msg = "format harus reel atau feed"
+			case in.Format != "" && !slices.Contains(postFormats, in.Format):
+				msg = "format harus salah satu dari " + strings.Join(postFormats, ", ")
 			}
 			if msg != "" {
 				return out, fail(http.StatusUnprocessableEntity, msg)
@@ -161,7 +163,7 @@ func (s *Server) metricTools(srv *toolbox, u store.User) {
 			}
 			return out, nil
 		})
-	tool(srv, "get_account_metrics", "Metrik seluruh akun Instagram dalam rentang waktu, dibandingkan dengan rentang sebelumnya: tayangan, jangkauan, interaksi, serta pengikut baru dan yang hilang. Data bisa terlambat sampai 48 jam.", fetch,
+	tool(srv, "get_account_metrics", "Metrik seluruh akun dalam rentang waktu, dibandingkan dengan rentang sebelumnya: tayangan, interaksi, pengikut, dan lainnya sesuai platformnya. Data bisa terlambat sampai 48 jam.", fetch,
 		func(ctx context.Context, in accountIn) (out accountOut, err error) {
 			now := time.Now()
 			to, err := when(in.To, now)
