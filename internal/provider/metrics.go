@@ -17,7 +17,7 @@ type Metrics map[string]float64
 // PostMetrics adalah angka seumur hidup sebuah post.
 type PostMetrics struct {
 	ID, Caption, URL string
-	Format           string // reel | feed | story | thread
+	Format           string // reel | feed | story | thread | video
 	CreatedAt        time.Time
 	Metrics          Metrics
 }

@@ -14,12 +14,13 @@ import (
 type YouTube struct {
 	ClientID, Secret, Redirect string
 	AuthURLBase, TokenURL, API string
+	Analytics                  string
 	ChunkSize                  int64 // kelipatan 256 KiB
 }
 
 func NewYouTube(id, secret, redirect string) *YouTube {
 	return &YouTube{id, secret, redirect, "https://accounts.google.com/o/oauth2/v2/auth",
-		"https://oauth2.googleapis.com/token", "https://youtube.googleapis.com", 16 << 20}
+		"https://oauth2.googleapis.com/token", "https://youtube.googleapis.com", "https://youtubeanalytics.googleapis.com", 16 << 20}
 }
 
 type youtubeSettings struct {
