@@ -15,10 +15,11 @@ func (s *Server) listTokens(w http.ResponseWriter, r *http.Request, u store.User
 }
 
 // createToken mengembalikan token utuh sekali saja; setelah itu tidak bisa dilihat lagi.
+// Butuh kata sandi karena token berlaku sampai dicabut, lebih lama dari sesi web.
 func (s *Server) createToken(w http.ResponseWriter, r *http.Request, u store.User) error {
 	var in struct {
-		Name     string
-		ReadOnly bool `json:"read_only"`
+		Name, Password string
+		ReadOnly       bool `json:"read_only"`
 	}
 	if err := read(w, r, &in); err != nil {
 		return err
@@ -26,6 +27,9 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request, u store.Use
 	in.Name = strings.TrimSpace(in.Name)
 	if n := utf8.RuneCountInString(in.Name); n == 0 || n > 60 {
 		return fail(http.StatusUnprocessableEntity, "nama wajib diisi, maksimal 60 karakter")
+	}
+	if _, err := s.reauth(r, u, in.Password); err != nil {
+		return err
 	}
 	token := "siar_" + secret.Random()
 	t, err := s.Store.CreateAPIToken(r.Context(), u.ID, in.Name, token, in.ReadOnly)

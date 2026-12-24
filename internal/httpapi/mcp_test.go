@@ -31,7 +31,7 @@ type apiToken struct{ ID, Token string }
 
 func (e *env) token(c *http.Client) (t apiToken) {
 	e.t.Helper()
-	e.call(c, "POST", "/api/tokens", map[string]string{"name": "Claude"}, 201, &t)
+	e.call(c, "POST", "/api/tokens", map[string]string{"name": "Claude", "password": "rahasia-sekali"}, 201, &t)
 	return t
 }
 

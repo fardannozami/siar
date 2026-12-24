@@ -18,19 +18,25 @@ const app = computed(() => assistants.find((a) => a.id === picked.value)!)
 const custom = ref('')
 const access = ref<'full' | 'read'>('full')
 const busy = ref(false)
+const hasPassword = ref(true)
+const password = ref('')
 const fresh = ref<(Token & { token: string }) | null>(null)
 const copied = ref(false)
 
 async function load() {
   loadError.value = ''
-  try { tokens.value = await api('GET', '/tokens') } catch (e) { loadError.value = message(e) } finally { loading.value = false }
+  try {
+    const [list, account] = await Promise.all([api<Token[]>('GET', '/tokens'), api<{ has_password: boolean }>('GET', '/account')])
+    tokens.value = list
+    hasPassword.value = account.has_password
+  } catch (e) { loadError.value = message(e) } finally { loading.value = false }
 }
 onMounted(load)
 
 async function create() {
   busy.value = true
   error.value = ''
-  try { fresh.value = await api('POST', '/tokens', { name: picked.value === 'other' ? custom.value : app.value.label, read_only: access.value === 'read' }); copied.value = false; await load() }
+  try { fresh.value = await api('POST', '/tokens', { name: picked.value === 'other' ? custom.value : app.value.label, read_only: access.value === 'read', password: password.value }); password.value = ''; copied.value = false; await load() }
   catch (e) { error.value = message(e) } finally { busy.value = false }
 }
 async function revoke(t: Token) {
@@ -69,8 +75,9 @@ async function copy() {
       </label>
       <label v-if="picked === 'other'" class="field">Nama aplikasi<input v-model.trim="custom" class="input" required maxlength="60" /></label>
       <label class="field">Akses
-        <select v-model="access" class="input"><option value="full">Penuh: baca, terbitkan, dan balas</option><option value="read">Hanya baca</option></select>
+        <select v-model="access" class="input"><option value="full">Akses penuh</option><option value="read">Hanya baca</option></select>
       </label>
+      <label v-if="hasPassword" class="field">Kata sandi Siar<input v-model="password" class="input" type="password" required autocomplete="current-password" /></label>
       <button class="btn primary" :disabled="busy">Buat token</button>
     </form>
 
@@ -97,8 +104,8 @@ async function copy() {
 section { margin-top: 32px; }
 .notice + section, .intro + section { margin-top: 0; }
 section > h2 { margin-bottom: 12px; }
-.new { display: flex; align-items: flex-end; gap: 12px; }
-.new .field { flex: 1; min-width: 0; }
+.new { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.new .field { flex: 1 1 180px; min-width: 0; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 pre { margin: 0; padding: 12px; border-radius: var(--r); background: var(--ink-3); font: 12px/18px ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
 .note { margin-top: 8px; }

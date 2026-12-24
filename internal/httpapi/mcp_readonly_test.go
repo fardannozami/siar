@@ -14,7 +14,7 @@ func TestMCPReadOnlyToken(t *testing.T) {
 	e := newEnv(t)
 	ch := e.connect(e.c)
 	var tok apiToken
-	e.call(e.c, "POST", "/api/tokens", map[string]any{"name": "Analis", "read_only": true}, 201, &tok)
+	e.call(e.c, "POST", "/api/tokens", map[string]any{"name": "Analis", "read_only": true, "password": "rahasia-sekali"}, 201, &tok)
 	full, read := e.mcp(e.token(e.c).Token), e.mcp(tok.Token)
 
 	names := func(cs *mcp.ClientSession) (out []string) {

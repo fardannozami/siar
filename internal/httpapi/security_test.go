@@ -59,6 +59,18 @@ func TestStolenCookie(t *testing.T) {
 	}
 }
 
+// Sesi yang dicuri tidak boleh berubah menjadi token yang berlaku selamanya.
+func TestTokenNeedsPassword(t *testing.T) {
+	e := newEnv(t)
+	e.call(e.c, "POST", "/api/tokens", map[string]string{"name": "Curian"}, 422, nil)
+	e.call(e.c, "POST", "/api/tokens", map[string]string{"name": "Curian", "password": "salah"}, 422, nil)
+	var ts []apiToken
+	if e.call(e.c, "GET", "/api/tokens", nil, 200, &ts); len(ts) != 0 {
+		t.Fatal(ts)
+	}
+	e.token(e.c)
+}
+
 func TestChangePassword(t *testing.T) {
 	e := newEnv(t)
 	cred := map[string]string{"email": "ganti@test.dev", "name": "Ganti", "password": "rahasia-sekali"}
