@@ -58,7 +58,7 @@ function result(l: ReplyLog): string {
       <div v-if="!usable.length" class="empty"><Icon name="reply" :size="24" /><strong>Hubungkan Instagram dulu</strong><span>Balasan otomatis bekerja untuk akun Instagram Business atau Creator.</span><RouterLink to="/channels" class="btn go">Buka Kanal</RouterLink></div>
       <section v-if="locked.length" class="card pad stack">
         <div><h2>Beri izin membaca komentar</h2><p class="muted">Siar perlu izin tambahan dari Instagram untuk membaca komentar, membalasnya, dan mengirim DM. Izin untuk menerbitkan post tidak berubah.</p></div>
-        <a v-for="c in locked" :key="c.id" class="btn" :class="{ primary: !ready.length }" :href="`/api/oauth/${c.provider}/start?replies=1`" @click="remember"><PlatformBadge :id="c.provider" />Izinkan @{{ c.username || c.name }}</a>
+        <a v-for="c in locked" :key="c.id" class="btn" :class="{ primary: !ready.length }" :href="`/api/oauth/${c.provider}/start?replies=1${c.metrics === 'ready' ? '&metrics=1' : ''}`" @click="remember"><PlatformBadge :id="c.provider" />Izinkan @{{ c.username || c.name }}</a>
       </section>
 
       <section v-if="rules.length">

@@ -36,7 +36,7 @@ const linked = (p: Provider) => channels.value.some((c) => c.provider === p.id)
 const fresh = computed(() => ready.value.filter((p) => !linked(p)))
 const more = computed(() => ready.value.filter(linked)) // satu platform boleh punya beberapa akun
 const inactive = computed(() => providers.value.filter((p) => !p.configured))
-const connectURL = (id: string, c?: Channel) => `/api/oauth/${id}/start${c?.replies === 'ready' ? '?replies=1' : ''}`
+const connectURL = (id: string, c?: Channel) => `/api/oauth/${id}/start?${[c?.replies === 'ready' && 'replies=1', c?.metrics === 'ready' && 'metrics=1'].filter(Boolean).join('&')}`
 </script>
 
 <template>

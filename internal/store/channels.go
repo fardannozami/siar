@@ -22,6 +22,7 @@ type Channel struct {
 	ReplyCheckedAt *time.Time `json:"reply_checked_at"`
 	ReplyError     string     `json:"reply_error"`
 	Replies        string     `json:"replies,omitempty" db:"-"` // "ready" | "needs_permission"; diisi lapisan API
+	Metrics        string     `json:"metrics,omitempty" db:"-"` // sama seperti Replies
 }
 
 const channelCols = `id, provider, name, username, avatar_url, status, token_expires_at, scopes, reply_checked_at, reply_error`

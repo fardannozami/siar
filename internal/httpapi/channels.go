@@ -43,8 +43,10 @@ func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request, u store.User
 	if err := s.Store.CreateOAuthState(r.Context(), state, u.ID, p.ID()); err != nil {
 		return err
 	}
-	to := p.AuthURL(state)
-	if rep, ok := p.(provider.Replier); ok && r.URL.Query().Has("replies") {
+	to, q := p.AuthURL(state), r.URL.Query()
+	if an, ok := p.(provider.Analyst); ok && q.Has("metrics") {
+		to = an.MetricsAuthURL(state, q.Has("replies"))
+	} else if rep, ok := p.(provider.Replier); ok && q.Has("replies") {
 		to = rep.ReplyAuthURL(state)
 	}
 	http.Redirect(w, r, to, http.StatusFound)
@@ -104,7 +106,7 @@ func (s *Server) connect(r *http.Request) error {
 func (s *Server) listChannels(w http.ResponseWriter, r *http.Request, u store.User) error {
 	cs, err := s.Store.ListChannels(r.Context(), u.ID)
 	for i := range cs {
-		cs[i].Replies = s.replyAccess(cs[i])
+		cs[i].Replies, cs[i].Metrics = s.replyAccess(cs[i]), s.metricAccess(cs[i])
 	}
 	return list(w, cs, err)
 }

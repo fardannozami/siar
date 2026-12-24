@@ -49,7 +49,7 @@ async function copy() {
 <template>
   <div class="col page">
     <header class="head"><h1>Asisten AI</h1></header>
-    <p class="muted intro">Hubungkan Claude Code, Codex, OpenCode, dan asisten lain lewat MCP. Asisten bisa melihat, membuat, menjadwalkan, menerbitkan, dan menghapus post di akun Siar Anda, serta membalas komentar dan mengirim DM Instagram.</p>
+    <p class="muted intro">Hubungkan Claude Code, Codex, OpenCode, dan asisten lain lewat MCP. Asisten bisa melihat, membuat, menjadwalkan, menerbitkan, dan menghapus post di akun Siar Anda, membalas komentar dan mengirim DM Instagram, serta membaca metriknya.</p>
     <p v-if="error" class="notice" role="alert">{{ error }}</p>
 
     <section v-if="fresh" class="card pad stack" aria-live="polite">
