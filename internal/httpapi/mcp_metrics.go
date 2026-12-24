@@ -74,7 +74,7 @@ type (
 	}
 )
 
-func (s *Server) metricTools(srv *mcp.Server, u store.User) {
+func (s *Server) metricTools(srv *toolbox, u store.User) {
 	yes := true
 	fetch := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &yes}
 

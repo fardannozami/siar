@@ -16,7 +16,10 @@ func (s *Server) listTokens(w http.ResponseWriter, r *http.Request, u store.User
 
 // createToken mengembalikan token utuh sekali saja; setelah itu tidak bisa dilihat lagi.
 func (s *Server) createToken(w http.ResponseWriter, r *http.Request, u store.User) error {
-	var in struct{ Name string }
+	var in struct {
+		Name     string
+		ReadOnly bool `json:"read_only"`
+	}
 	if err := read(w, r, &in); err != nil {
 		return err
 	}
@@ -25,7 +28,7 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request, u store.Use
 		return fail(http.StatusUnprocessableEntity, "nama wajib diisi, maksimal 60 karakter")
 	}
 	token := "siar_" + secret.Random()
-	t, err := s.Store.CreateAPIToken(r.Context(), u.ID, in.Name, token)
+	t, err := s.Store.CreateAPIToken(r.Context(), u.ID, in.Name, token, in.ReadOnly)
 	if err != nil {
 		return err
 	}

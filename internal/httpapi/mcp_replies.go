@@ -105,7 +105,7 @@ type (
 	}
 )
 
-func (s *Server) replyTools(srv *mcp.Server, u store.User) {
+func (s *Server) replyTools(srv *toolbox, u store.User) {
 	yes, no := true, false
 	read := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &no}
 	fetch := &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &yes}

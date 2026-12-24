@@ -7,7 +7,7 @@ import { api, dateTime, message } from '../api'
 import { assistants } from '../assistants'
 import { ask } from '../confirm'
 
-interface Token { id: string; name: string; created_at: string; last_used_at: string | null }
+interface Token { id: string; name: string; read_only: boolean; created_at: string; last_used_at: string | null }
 
 const tokens = ref<Token[]>([])
 const loading = ref(true)
@@ -16,6 +16,7 @@ const error = ref('')
 const picked = ref(assistants[0]!.id)
 const app = computed(() => assistants.find((a) => a.id === picked.value)!)
 const custom = ref('')
+const access = ref<'full' | 'read'>('full')
 const busy = ref(false)
 const fresh = ref<(Token & { token: string }) | null>(null)
 const copied = ref(false)
@@ -29,7 +30,7 @@ onMounted(load)
 async function create() {
   busy.value = true
   error.value = ''
-  try { fresh.value = await api('POST', '/tokens', { name: picked.value === 'other' ? custom.value : app.value.label }); copied.value = false; await load() }
+  try { fresh.value = await api('POST', '/tokens', { name: picked.value === 'other' ? custom.value : app.value.label, read_only: access.value === 'read' }); copied.value = false; await load() }
   catch (e) { error.value = message(e) } finally { busy.value = false }
 }
 async function revoke(t: Token) {
@@ -49,11 +50,11 @@ async function copy() {
 <template>
   <div class="col page">
     <header class="head"><h1>Asisten AI</h1></header>
-    <p class="muted intro">Hubungkan Claude Code, Codex, OpenCode, dan asisten lain lewat MCP. Asisten bisa melihat, membuat, menjadwalkan, menerbitkan, dan menghapus post di akun Siar Anda, membalas komentar dan mengirim DM Instagram, serta membaca metriknya.</p>
+    <p class="muted intro">Hubungkan Claude Code, Codex, OpenCode, dan asisten lain lewat MCP. Asisten bisa melihat, membuat, menjadwalkan, menerbitkan, dan menghapus post di akun Siar Anda, membalas komentar dan mengirim DM Instagram, serta membaca metriknya. Pilih akses hanya baca bila asisten cukup melihat dan menganalisis.</p>
     <p v-if="error" class="notice" role="alert">{{ error }}</p>
 
     <section v-if="fresh" class="card pad stack" aria-live="polite">
-      <div><h2>Token untuk {{ fresh.name }} sudah siap</h2><p class="muted">Salin sekarang. Token ini tidak akan ditampilkan lagi.</p></div>
+      <div><h2>Token {{ fresh.read_only ? 'hanya baca ' : '' }}untuk {{ fresh.name }} sudah siap</h2><p class="muted">Salin sekarang. Token ini tidak akan ditampilkan lagi.</p></div>
       <div>
         <div class="bar"><span>{{ app.where }}</span><button class="btn pill" @click="copy"><Icon v-if="copied" name="check" />{{ copied ? 'Tersalin' : 'Salin' }}</button></div>
         <pre tabindex="0">{{ snippet }}</pre>
@@ -67,6 +68,9 @@ async function copy() {
         <select v-model="picked" class="input"><option v-for="a in assistants" :key="a.id" :value="a.id">{{ a.label }}</option></select>
       </label>
       <label v-if="picked === 'other'" class="field">Nama aplikasi<input v-model.trim="custom" class="input" required maxlength="60" /></label>
+      <label class="field">Akses
+        <select v-model="access" class="input"><option value="full">Penuh: baca, terbitkan, dan balas</option><option value="read">Hanya baca</option></select>
+      </label>
       <button class="btn primary" :disabled="busy">Buat token</button>
     </form>
 
@@ -76,7 +80,7 @@ async function copy() {
       <Failed v-else-if="loadError" :text="loadError" @retry="load" />
       <div v-else-if="tokens.length" class="card rows">
         <div v-for="t in tokens" :key="t.id" class="line">
-          <div class="who"><p>{{ t.name }}</p><p class="muted small">{{ t.last_used_at ? `Terakhir dipakai ${dateTime(t.last_used_at)}` : 'Belum pernah dipakai' }}</p></div>
+          <div class="who"><p>{{ t.name }}</p><p class="muted small">{{ t.read_only ? 'Hanya baca' : 'Akses penuh' }} · {{ t.last_used_at ? `Terakhir dipakai ${dateTime(t.last_used_at)}` : 'Belum pernah dipakai' }}</p></div>
           <button class="btn pill danger" :aria-label="`Cabut ${t.name}`" @click="revoke(t)">Cabut</button>
         </div>
       </div>
@@ -94,7 +98,7 @@ section { margin-top: 32px; }
 .notice + section, .intro + section { margin-top: 0; }
 section > h2 { margin-bottom: 12px; }
 .new { display: flex; align-items: flex-end; gap: 12px; }
-.new .field { flex: 1; }
+.new .field { flex: 1; min-width: 0; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 pre { margin: 0; padding: 12px; border-radius: var(--r); background: var(--ink-3); font: 12px/18px ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
 .note { margin-top: 8px; }
