@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -167,24 +168,48 @@ func (c *Client) Reply(ctx context.Context, p store.Persona, cm Comment) (Draft,
 }
 
 var (
-	links    = regexp.MustCompile(`(?i)(?:https?://|www\.)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|id|me|io|co|app|ly|link|shop|store|xyz|dev|ai|gg|info|biz|site|online)\b(?:/\S*)?`)
+	links    = regexp.MustCompile(`(?i)(?:https?://|www\.)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|id|me|io|co|app|ly|link|shop|store|xyz|dev|ai|gg|info|biz|site|online|click|top|vip|win|bet|live|club|fun|icu|page|web|cc|tv|us|uk|sg|my|cn|ru|su|tk|ml|ga|cf|gq|pw)\b(?:/\S*)?|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/\S+`)
 	mentions = regexp.MustCompile(`@[\w.]*\w`)
+	phones   = regexp.MustCompile(`\d(?:[ .()-]*\d){8,}`) // juga nomor rekening
+	scheme   = regexp.MustCompile(`^(?:https?://)?(?:www\.)?`)
+	nonDigit = regexp.MustCompile(`\D`)
 )
 
-// unsafe adalah pagar terakhir terhadap komentar yang mengelabui AI: tautan dan
-// akun yang tidak pernah diberikan pengguna tidak boleh ikut tayang.
+func bareLink(l string) string {
+	return scheme.ReplaceAllString(strings.TrimRight(strings.ToLower(l), ".,!?):;\"'/"), "")
+}
+
+func bareNumber(n string) string {
+	n = nonDigit.ReplaceAllString(n, "")
+	if rest, ok := strings.CutPrefix(n, "62"); ok { // +62 812 sama dengan 0812
+		return "0" + rest
+	}
+	return n
+}
+
+// unsafe adalah pagar terakhir terhadap komentar yang mengelabui AI: tautan, nomor,
+// dan akun yang tidak pernah diberikan pengguna tidak boleh ikut tayang. Yang
+// dibandingkan utuh, supaya potongan dari tautan pengguna tidak ikut lolos.
 func unsafe(text, author, known string) string {
-	known = strings.ToLower(known)
+	has := func(re *regexp.Regexp, same func(string) bool) bool {
+		return slices.ContainsFunc(re.FindAllString(known, -1), same)
+	}
 	if utf8.RuneCountInString(text) > maxReply {
 		return "Balasan AI terlalu panjang"
 	}
 	for _, l := range links.FindAllString(text, -1) {
-		if !strings.Contains(known, strings.ToLower(strings.TrimRight(l, ".,!?)"))) {
+		l = bareLink(l)
+		if !has(links, func(k string) bool { k = bareLink(k); return k == l || strings.HasPrefix(k, l+"/") }) {
 			return "Balasan AI memuat tautan yang tidak ada di info Anda"
 		}
 	}
+	for _, n := range phones.FindAllString(text, -1) {
+		if !has(phones, func(k string) bool { return bareNumber(k) == bareNumber(n) }) {
+			return "Balasan AI memuat nomor yang tidak ada di info Anda"
+		}
+	}
 	for _, m := range mentions.FindAllString(text, -1) {
-		if !strings.EqualFold(m, "@"+author) && !strings.Contains(known, strings.ToLower(m)) {
+		if !strings.EqualFold(m, "@"+author) && !has(mentions, func(k string) bool { return strings.EqualFold(k, m) }) {
 			return "Balasan AI menyebut akun lain"
 		}
 	}

@@ -62,7 +62,7 @@ func TestPrivateAddress(t *testing.T) {
 }
 
 func TestUnsafe(t *testing.T) {
-	known := "Harga Rp10.000 di https://toko.id/buku, tanya @adminku"
+	known := "Harga Rp10.000 di https://toko.id/buku, tanya @adminku atau 0274 555123"
 	for text, ok := range map[string]bool{
 		"makasih yaa @budi 🙌":               true,
 		"cek https://toko.id/buku ya":       true,
@@ -73,6 +73,18 @@ func TestUnsafe(t *testing.T) {
 		"daftar di https://jahat.example/x": false,
 		"buka jahat.com":                    false,
 		"follow @jahat ya":                  false,
+		"follow @admin ya":                  false, // potongan dari @adminku
+		"buka oko.id/buku":                  false, // potongan dari toko.id
+		"cek toko.id/buku/bonus ya":         false,
+		"klik promo-gratis.click":           false,
+		"buka hadiah.ru/klaim":              false,
+		"chat wa 0812-3456-7890 ya":         false,
+		"hubungi +62 812 3456 7890":         false,
+		"harganya Rp10.000 kak":             true,
+		"tanya ke 0274-555123 ya":           true,
+		"tanya ke 0274 555 123 ya":          true,
+		"dari 2023 sampai 2026, 24/12/2026": true,
+		"makasih kak.semoga lancar":         true,
 		string(make([]byte, 700)):           false,
 	} {
 		if why := unsafe(text, "budi", known); (why == "") != ok {
