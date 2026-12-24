@@ -73,6 +73,8 @@ func (s *Server) Handler() http.Handler {
 	auth("GET /api/providers", s.listProviders)
 	auth("GET /api/oauth/{provider}/start", s.oauthStart)
 	mux.HandleFunc("GET /api/oauth/{provider}/callback", s.oauthCallback)
+	pub("POST /api/oauth/{provider}/deauthorize", s.deauthorized)
+	pub("POST /api/oauth/{provider}/delete", s.deletionRequested)
 	auth("GET /api/channels", s.listChannels)
 	auth("DELETE /api/channels/{id}", s.deleteChannel)
 	auth("GET /api/channels/{id}/creator-info", s.creatorInfo)

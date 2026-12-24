@@ -51,21 +51,24 @@ func (s *Store) UpsertChannels(ctx context.Context, userID, providerID string, t
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		for _, a := range accounts {
 			if _, err := tx.Exec(ctx, `INSERT INTO channels
-				(user_id, provider, external_id, name, username, avatar_url, access_token, refresh_token, token_expires_at, scopes)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+				(user_id, provider, external_id, name, username, avatar_url, access_token, refresh_token, token_expires_at, scopes, scoped_id)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 				ON CONFLICT (user_id, provider, external_id) DO UPDATE SET
 				name = excluded.name, username = excluded.username, avatar_url = excluded.avatar_url,
 				access_token = excluded.access_token, refresh_token = excluded.refresh_token,
 				token_expires_at = excluded.token_expires_at, token_updated_at = now(), status = 'active',
-				scopes = excluded.scopes, reply_error = ''`,
+				scopes = excluded.scopes, scoped_id = excluded.scoped_id, reply_error = ''`,
 				userID, providerID, a.ExternalID, a.Name, a.Username, a.AvatarURL,
-				s.box.Seal(t.Access), s.box.Seal(t.Refresh), nullTime(t.ExpiresAt), t.Scopes); err != nil {
+				s.box.Seal(t.Access), s.box.Seal(t.Refresh), nullTime(t.ExpiresAt), t.Scopes, t.Subject); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
 }
+
+const failScheduled = `UPDATE post_targets SET status = 'failed', error = 'Kanal diputus sebelum post terbit', next_run_at = NULL
+	WHERE status = 'scheduled' AND channel_id = `
 
 // Disconnect menghapus token tetapi menyimpan riwayat post.
 func (s *Store) Disconnect(ctx context.Context, userID, id string) error {
@@ -75,8 +78,7 @@ func (s *Store) Disconnect(ctx context.Context, userID, id string) error {
 		if err := affected(tag, err, ErrNotFound); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE post_targets SET status = 'failed', error = 'Kanal diputus sebelum post terbit', next_run_at = NULL
-			WHERE channel_id = $1 AND status = 'scheduled'`, id)
+		_, err = tx.Exec(ctx, failScheduled+`$1`, id)
 		return err
 	})
 }

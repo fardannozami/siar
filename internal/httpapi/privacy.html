@@ -26,6 +26,7 @@ li { margin-bottom: 6px; }
 a { color: inherit; text-underline-offset: 3px; }
 .muted { color: var(--muted); }
 section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid var(--line); }
+.status { margin: 20px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -39,6 +40,10 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
 {{if .Deletion}}
 <h1>Penghapusan data</h1>
 <p class="muted">Cara menghapus data Anda dari Siar di {{.Host}}. Lihat juga <a href="/privacy">kebijakan privasi</a>.</p>
+{{with .Status}}<p class="status"><strong>Status permintaan:</strong>
+{{if not .Known}}kode ini tidak dikenal. Periksa lagi tautan dari platform Anda.
+{{else if .Found}}selesai pada {{.At}}. Data akun Anda, termasuk token, aturan, dan riwayat balasan, sudah dihapus dari Siar.
+{{else}}diterima pada {{.At}}, tetapi tidak ada data akun terhubung yang cocok. Bila Anda merasa masih punya data di Siar, kirim username Anda ke <a href="mailto:{{$.Email}}">{{$.Email}}</a>.{{end}}</p>{{end}}
 {{template "hapus" .}}
 {{else}}
 <h1>Kebijakan privasi</h1>
@@ -85,6 +90,10 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
 {{if .Deletion}}
 <h1>Data deletion</h1>
 <p class="muted">How to delete your data from Siar at {{.Host}}. See also the <a href="/privacy#en">privacy policy</a>.</p>
+{{with .Status}}<p class="status"><strong>Request status:</strong>
+{{if not .Known}}this code is not recognised. Check the link given by your platform.
+{{else if .Found}}completed at {{.At}}. Your account data, including tokens, rules and reply history, has been deleted from Siar.
+{{else}}received at {{.At}}, but no matching connected account data was found. If you believe Siar still has your data, send your username to <a href="mailto:{{$.Email}}">{{$.Email}}</a>.{{end}}</p>{{end}}
 {{template "delete" .}}
 {{else}}
 <h1>Privacy policy</h1>
@@ -137,7 +146,7 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
   <li>Putuskan akun media sosial di halaman Kanal. Token aksesnya langsung dihapus. Riwayat post tetap ada sampai Anda menghapusnya atau memintanya dihapus.</li>
   <li>Hapus post, media, aturan balasan, kunci API, dan token asisten di halamannya masing-masing.</li>
 </ul>
-<p><strong>Cabut izin dari platform.</strong> Di Instagram atau Threads, buka pengaturan aplikasi dan situs web, lalu hapus Siar. Ini menghentikan akses Siar, tetapi tidak menghapus data yang sudah tersimpan.</p>
+<p><strong>Cabut izin dari platform.</strong> Di Instagram atau Threads, buka pengaturan aplikasi dan situs web, lalu hapus Siar. Siar lalu memutus akun itu dan menghapus tokennya. Bila Anda juga meminta penghapusan data di sana, Siar menghapus akun terhubung itu beserta aturan, riwayat balasan, dan post yang hanya ditujukan ke sana.</p>
 <p><strong>Pernah berkomentar di akun yang memakai Siar?</strong> Kirim username Anda ke alamat email yang sama agar komentar Anda dihapus dari riwayat balasan.</p>
 <p>Post dan balasan yang sudah terbit harus dihapus di platformnya.</p>
 {{end}}
@@ -149,7 +158,7 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
   <li>Disconnect a social account on the Kanal (Channels) page. Its access tokens are deleted immediately. Post history remains until you delete it or ask for its deletion.</li>
   <li>Delete posts, media, reply rules, API keys and assistant tokens on their own pages.</li>
 </ul>
-<p><strong>Revoke access on the platform.</strong> In Instagram or Threads, open the apps and websites settings and remove Siar. This stops Siar's access but does not delete data already stored.</p>
+<p><strong>Revoke access on the platform.</strong> In Instagram or Threads, open the apps and websites settings and remove Siar. Siar then disconnects that account and deletes its tokens. If you also request data deletion there, Siar deletes that connected account with its rules, reply history and posts made only for it.</p>
 <p><strong>Commented on an account that uses Siar?</strong> Send your username to the same email address to have your comments removed from the reply history.</p>
 <p>Posts and replies already published must be deleted on the platform itself.</p>
 {{end}}

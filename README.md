@@ -33,6 +33,11 @@ Redirect URI: `{PUBLIC_URL}/api/oauth/{platform}/callback`.
 
 `PUBLIC_URL` harus HTTPS dan bisa diakses dari internet untuk Instagram, media Threads, dan foto TikTok, karena platform itu mengunduh media dari server ini. Foto TikTok juga butuh verifikasi domain di portalnya. Di laptop, pakai tunnel seperti `cloudflared`.
 
+Meta juga meminta alamat yang dipanggil saat pengguna mencabut izin atau meminta datanya dihapus. Untuk Instagram dan Threads, isi:
+
+- Deauthorize callback URL: `{PUBLIC_URL}/api/oauth/{platform}/deauthorize`
+- Data deletion request URL: `{PUBLIC_URL}/api/oauth/{platform}/delete`
+
 Meta meminta alamat kebijakan privasi dan penghapusan data sebelum aplikasi bisa dijadikan Live. Isi `CONTACT_EMAIL`, lalu pakai `{PUBLIC_URL}/privacy` dan `{PUBLIC_URL}/data-deletion`. Email itu tampil untuk umum. Sesuaikan isinya di `internal/httpapi/privacy.html` bila server Anda memperlakukan data secara berbeda.
 
 ## Cara kerja
