@@ -65,7 +65,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return reply(w, http.StatusOK, map[string]bool{"registration": !has || s.Config.AllowRegistration, "first_run": !has})
+	return reply(w, http.StatusOK, map[string]bool{"registration": !has || s.Config.AllowRegistration, "first_run": !has, "privacy": s.Config.ContactEmail != ""})
 }
 
 type credentials struct{ Email, Password, Name string }

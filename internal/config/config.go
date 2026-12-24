@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/mail"
 	"net/netip"
 	"net/url"
 	"os"
@@ -25,6 +26,7 @@ type Config struct {
 	DataDir           string
 	AllowRegistration bool
 	Demo              bool
+	ContactEmail      string // tampil di /privacy; kosong = halaman itu tidak ada
 	Workers           int
 	MaxUploadBytes    int64
 
@@ -51,6 +53,7 @@ func Load() (Config, error) {
 		DataDir:           env("DATA_DIR", "./data"),
 		AllowRegistration: os.Getenv("ALLOW_REGISTRATION") == "true",
 		Demo:              os.Getenv("DEMO") == "true",
+		ContactEmail:      os.Getenv("CONTACT_EMAIL"),
 		Instagram:         app("INSTAGRAM"),
 		Threads:           app("THREADS"),
 		YouTube:           app("YOUTUBE"),
@@ -70,6 +73,9 @@ func Load() (Config, error) {
 	}
 	if u, err := url.Parse(c.PublicURL); err != nil || u.Host == "" {
 		errs = append(errs, fmt.Errorf("PUBLIC_URL tidak valid: %q", c.PublicURL))
+	}
+	if a, err := mail.ParseAddress(c.ContactEmail); c.ContactEmail != "" && (err != nil || a.Address != c.ContactEmail) {
+		errs = append(errs, fmt.Errorf("CONTACT_EMAIL tidak valid: %q", c.ContactEmail))
 	}
 	var err error
 	if c.Workers, err = strconv.Atoi(env("WORKERS", "4")); err != nil || c.Workers < 1 {

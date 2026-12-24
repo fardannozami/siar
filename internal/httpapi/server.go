@@ -117,6 +117,8 @@ func (s *Server) Handler() http.Handler {
 	pub("/api/", func(http.ResponseWriter, *http.Request) error {
 		return fail(http.StatusNotFound, "endpoint tidak ditemukan")
 	})
+	mux.HandleFunc("GET /privacy", s.privacy(false))
+	mux.HandleFunc("GET /data-deletion", s.privacy(true))
 	mux.HandleFunc("/", s.spa)
 
 	return securityHeaders(bodyDeadline(http.NewCrossOriginProtection().Handler(mux), bodyTimeout, uploadStall))
