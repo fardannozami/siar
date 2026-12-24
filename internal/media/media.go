@@ -121,6 +121,11 @@ func (l *Library) Save(ctx context.Context, filename string, r io.Reader) (store
 			return store.Media{}, err
 		}
 	} else {
+		if err := stripVideo(tmp); errors.Is(err, errBroken) {
+			return store.Media{}, ErrUnsupported
+		} else if err != nil {
+			return store.Media{}, err
+		}
 		probe(ctx, tmp.Name(), &m)
 	}
 	if err := tmp.Close(); err != nil {
@@ -141,11 +146,11 @@ func processImage(f *os.File, m *store.Media) error {
 		return ErrTooManyPix
 	}
 	m.Width, m.Height = cfg.Width, cfg.Height
-	if m.MIME == "image/jpeg" {
-		return nil
-	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return err
+	}
+	if m.MIME == "image/jpeg" {
+		return cleanJPEG(f, m)
 	}
 	src, _, err := image.Decode(f)
 	if err != nil {
@@ -169,6 +174,31 @@ func processImage(f *os.File, m *store.Media) error {
 	}
 	m.MIME, m.Size = "image/jpeg", st.Size()
 	return nil
+}
+
+// cleanJPEG mengganti isi f dengan versi tanpa metadata. Hasilnya tidak pernah
+// lebih panjang dari aslinya, tetapi tetap ditulis lewat file lain agar aman.
+func cleanJPEG(f *os.File, m *store.Media) error {
+	out, err := os.OpenFile(f.Name()+".bersih", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(out.Name())
+	defer out.Close()
+	if err := stripJPEG(out, f); errors.Is(err, errBroken) {
+		return ErrUnsupported
+	} else if err != nil {
+		return err
+	}
+	st, err := out.Stat()
+	if err != nil {
+		return err
+	}
+	if err := out.Close(); err != nil {
+		return err
+	}
+	m.Size = st.Size()
+	return os.Rename(out.Name(), f.Name())
 }
 
 // probe membaca dimensi dan durasi bila ffprobe tersedia. Tanpa ffprobe,
