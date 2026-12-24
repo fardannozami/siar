@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -100,11 +102,26 @@ func (s *Server) learnPersona(w http.ResponseWriter, r *http.Request, u store.Us
 	if err != nil {
 		return upstream(err)
 	}
-	p, err := worker.Learn(r.Context(), s.Store, a, rep, t, c.ID, c.Username)
-	if err != nil {
-		return upstream(err)
+	// Prosesnya bisa puluhan detik, jadi tahapnya dikirim satu baris JSON tiap kali.
+	w.Header().Set("Content-Type", "application/x-ndjson")
+	w.Header().Set("Cache-Control", "no-store")
+	send := func(v any) {
+		_ = json.NewEncoder(w).Encode(v)
+		_ = http.NewResponseController(w).Flush()
 	}
-	return s.sendPersona(w, r, u, p)
+	p, err := worker.Learn(r.Context(), s.Store, a, rep, t, c.ID, c.Username, func(text string) { send(map[string]string{"step": text}) })
+	if err != nil { // statusnya sudah terkirim, jadi kegagalan ikut dalam aliran
+		msg := "terjadi kesalahan di server"
+		if ae, ok := errors.AsType[*apiError](upstream(err)); ok {
+			msg = ae.Msg
+		} else if r.Context().Err() == nil {
+			slog.Error("gagal mempelajari gaya", "channel", c.ID, "err", err)
+		}
+		send(map[string]string{"error": msg})
+		return nil
+	}
+	send(map[string]any{"result": personaOut{p, true}})
+	return nil
 }
 
 // tryPersona menulis contoh balasan memakai isian yang belum disimpan. Tidak ada yang terkirim.
@@ -128,7 +145,7 @@ func (s *Server) tryPersona(w http.ResponseWriter, r *http.Request, u store.User
 	}
 	p, err := s.Store.GetPersona(r.Context(), c.ID)
 	if err == nil && p.LearnedAt == nil && !in.Custom {
-		p, err = worker.Learn(r.Context(), s.Store, a, rep, t, c.ID, c.Username)
+		p, err = worker.Learn(r.Context(), s.Store, a, rep, t, c.ID, c.Username, func(string) {})
 	}
 	if err != nil {
 		return upstream(err)

@@ -39,7 +39,9 @@ func Writer(ctx context.Context, st *store.Store, userID string, local bool) (*a
 
 // Learn mempelajari gaya bicara pemilik akun dari balasan komentar, DM, dan
 // caption yang ditulisnya serta contoh yang ditempelnya, lalu menyimpannya sebagai persona bawaan.
-func Learn(ctx context.Context, st *store.Store, a *ai.Client, r provider.Replier, t provider.Token, channelID, username string) (store.Persona, error) {
+// step dipanggil dengan keterangan tiap tahap.
+func Learn(ctx context.Context, st *store.Store, a *ai.Client, r provider.Replier, t provider.Token, channelID, username string, step func(string)) (store.Persona, error) {
+	step("Membaca post dan balasan Anda…")
 	p, err := st.GetPersona(ctx, channelID)
 	if err != nil {
 		return p, err
@@ -91,6 +93,8 @@ func Learn(ctx context.Context, st *store.Store, a *ai.Client, r provider.Replie
 	}
 	p.DMs, p.Captions, p.Learned = len(dms), len(captions), plainPersona
 	if len(p.Examples)+len(p.Pasted)+len(dms)+len(captions) > 0 {
+		step("Merangkum gaya bicara Anda…")
+		a.OnSwitch(func(from, to string) { step(from + " sedang penuh, mencoba " + to + "…") })
 		if p.Learned, err = a.Learn(ctx, p, dms, captions); err != nil {
 			return p, err
 		}
@@ -136,7 +140,7 @@ func PersonaFor(ctx context.Context, st *store.Store, a *ai.Client, r provider.R
 	if err != nil || p.LearnedAt != nil || p.Custom {
 		return p, err
 	}
-	return Learn(ctx, st, a, r, t, channelID, username)
+	return Learn(ctx, st, a, r, t, channelID, username, func(string) {})
 }
 
 func short(s string) string {

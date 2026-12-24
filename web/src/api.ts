@@ -72,6 +72,30 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   return res.json()
 }
 
+// stream membaca jawaban bertahap: {"step"} selama proses, lalu {"result"} atau {"error"}.
+export async function stream<T>(path: string, onStep: (text: string) => void): Promise<T> {
+  let res: Response
+  try { res = await fetch('/api' + path, { method: 'POST' }) } catch { throw new ApiError(0, 'Tidak bisa terhubung ke server') }
+  if (!res.ok) {
+    if (res.status === 401) session.user = null
+    throw toError(res.status, await res.text())
+  }
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader()
+  let rest = ''
+  for (;;) {
+    const part = await reader.read().catch(() => ({ done: true as const, value: undefined }))
+    if (part.done) throw new ApiError(0, 'Koneksi ke server terputus')
+    const lines = (rest + part.value).split('\n')
+    rest = lines.pop()!
+    for (const line of lines) {
+      const v = JSON.parse(line) as { step?: string; error?: string; result?: T }
+      if (v.error) throw new ApiError(502, v.error)
+      if (v.result) return v.result
+      if (v.step) onStep(v.step)
+    }
+  }
+}
+
 // fetch belum bisa melaporkan progres unggah, jadi pakai XHR.
 export function upload(file: File, onProgress: (pct: number) => void): Promise<Media> {
   return new Promise((resolve, reject) => {

@@ -89,6 +89,17 @@ func newHTTP(local bool) *http.Client {
 	}
 }
 
+func isFree(model string) bool {
+	return strings.HasSuffix(model, ":free") || model == "openrouter/free"
+}
+
+func unreachable(ctx context.Context, msg string) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return &Error{"Model AI ini tidak menjawab tepat waktu. Coba lagi nanti atau pilih model lain.", http.StatusGatewayTimeout}
+	}
+	return &Error{Msg: msg}
+}
+
 func (c *Client) call(ctx context.Context, method, path string, in, out any) error {
 	var body io.Reader
 	if in != nil {
@@ -111,12 +122,12 @@ func (c *Client) call(ctx context.Context, method, path string, in, out any) err
 		if errors.Is(err, errPrivate) {
 			return &Error{Msg: "Alamat API menunjuk ke jaringan internal server. Pemilik server bisa mengizinkannya dengan AI_ALLOW_LOCAL=true."}
 		}
-		return &Error{Msg: "Tidak bisa terhubung ke layanan AI"}
+		return unreachable(ctx, "Tidak bisa terhubung ke layanan AI")
 	}
 	defer res.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(res.Body, 8<<20))
 	if err != nil {
-		return &Error{Msg: "Koneksi ke layanan AI terputus"}
+		return unreachable(ctx, "Koneksi ke layanan AI terputus")
 	}
 	if res.StatusCode != http.StatusOK {
 		return failure(res.StatusCode, reason(b))
@@ -150,12 +161,12 @@ func reason(b []byte) string {
 	return v.Message
 }
 
-func (c *Client) chat(ctx context.Context, system, user string, schema map[string]any) (string, bool, error) {
+func (c *Client) chat(ctx context.Context, model, system, user string, schema map[string]any) (string, bool, error) {
 	type msg struct {
 		Role    string `json:"role"`
 		Content string `json:"content"`
 	}
-	in := map[string]any{"model": c.model, "response_format": map[string]string{"type": "json_object"}, "messages": []msg{
+	in := map[string]any{"model": model, "response_format": map[string]string{"type": "json_object"}, "messages": []msg{
 		{"system", system + "\n\nJawab hanya dengan satu objek JSON sesuai JSON Schema ini, tanpa teks lain:\n" + encode(schema)}, {"user", user}}}
 	var out struct {
 		Choices []struct {
@@ -233,7 +244,7 @@ func (c *Client) Models(ctx context.Context) ([]Model, error) {
 	out := []Model{}
 	for _, id := range ids {
 		if id != "" && !slices.ContainsFunc(notText, func(s string) bool { return strings.Contains(id, s) }) {
-			out = append(out, Model{id, c.provider == "openrouter" && (strings.HasSuffix(id, ":free") || id == "openrouter/free")})
+			out = append(out, Model{id, c.provider == "openrouter" && isFree(id)})
 		}
 	}
 	slices.SortStableFunc(out, func(a, b Model) int { return strings.Compare(a.ID, b.ID) })

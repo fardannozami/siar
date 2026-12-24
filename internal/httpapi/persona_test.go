@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -144,7 +145,33 @@ func TestAIReply(t *testing.T) {
 	if !p.Ready || p.LearnedAt != nil || !slices.Equal(p.Pasted, []string{"asiap"}) {
 		t.Fatalf("%+v", p)
 	}
-	e.call(e.c, "POST", path+"/learn", nil, 200, &p)
+	learn := func() (steps []string, failed string) {
+		t.Helper()
+		res, err := e.c.Post(e.base+path+"/learn", "", nil)
+		must(t, err)
+		defer res.Body.Close()
+		for d := json.NewDecoder(res.Body); ; {
+			var v struct {
+				Step, Error string
+				Result      json.RawMessage
+			}
+			if err := d.Decode(&v); err == io.EOF {
+				return steps, failed
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			if v.Step != "" {
+				steps = append(steps, v.Step)
+			}
+			if v.Result != nil {
+				must(t, json.Unmarshal(v.Result, &p))
+			}
+			failed += v.Error
+		}
+	}
+	if steps, failed := learn(); len(steps) != 2 || failed != "" {
+		t.Fatal(steps, failed)
+	}
 	if p.Learned != "Santai, pakai yaa." || p.DMs != 2 || p.Captions != 1 || len(p.Examples) != 4 || p.Facts != "Buku Rp10.000" {
 		t.Fatalf("%+v", p)
 	}

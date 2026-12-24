@@ -5,7 +5,7 @@ import AIProvider from '../components/AIProvider.vue'
 import Failed from '../components/Failed.vue'
 import Icon from '../components/Icon.vue'
 import Skeleton from '../components/Skeleton.vue'
-import { api, message, type Channel, type Persona } from '../api'
+import { api, message, stream, type Channel, type Persona } from '../api'
 
 const route = useRoute()
 const channels = ref<Channel[]>([])
@@ -16,6 +16,7 @@ const loadError = ref('')
 const error = ref('')
 const busy = ref(false)
 const learning = ref(false)
+const step = ref('')
 const done = ref(false)
 const form = reactive({ persona: '', facts: '', pasted: '' })
 const comment = ref('')
@@ -52,10 +53,11 @@ function ready(on: boolean) {
 }
 async function learn() {
   learning.value = true
+  step.value = 'Menghubungi server…'
   error.value = ''
   const at = channel.value, kept = custom.value
   try {
-    const p = await api<Persona>('POST', `${path.value}/learn`)
+    const p = await stream<Persona>(`${path.value}/learn`, (text) => { step.value = text })
     if (at !== channel.value) return
     saved.value = p
     if (!kept) form.persona = p.learned
@@ -109,8 +111,8 @@ const origin = computed(() => {
 
         <section class="card pad stack tight">
           <div><h2>Persona</h2><p class="muted small">Cara AI berbicara saat membalas. Ubah sesuka Anda.</p></div>
-          <p v-if="learning && !form.persona" class="muted" role="status">Mempelajari cara Anda menulis…</p>
-          <textarea v-else v-model="form.persona" class="input tall" aria-label="Persona" maxlength="3000" :disabled="learning" placeholder="Santai dan hangat. Pakai aku dan kak. Jawab satu kalimat, boleh pakai 🙌." />
+          <p v-if="learning" class="muted" role="status">{{ step }}</p>
+          <textarea v-if="!learning || form.persona" v-model="form.persona" class="input tall" aria-label="Persona" maxlength="3000" :disabled="learning" placeholder="Santai dan hangat. Pakai aku dan kak. Jawab satu kalimat, boleh pakai 🙌." />
           <p v-if="saved.learned_at" class="muted small">{{ origin }}</p>
           <div class="row"><button v-if="custom && saved.learned_at" type="button" class="btn pill" @click="reset">Kembalikan ke bawaan</button><button type="button" class="btn pill" :disabled="busy || learning" @click="save(true)">{{ learning ? 'Mempelajari…' : saved.learned_at ? 'Pelajari lagi' : 'Pelajari gaya saya' }}</button></div>
           <p class="muted small">Saat mempelajari, Siar mengirim balasan, DM, dan caption yang Anda tulis ke layanan AI Anda. Pesan lawan bicara tidak dikirim, dan DM berisi nomor, tautan, atau sandi dilewati.</p>

@@ -25,8 +25,14 @@ const (
 	maxReply = 600
 )
 
+// tryTimeout membatasi satu model selama masih ada model cadangan.
+var tryTimeout = 25 * time.Second
+
 type Client struct {
 	provider, base, key, model string
+
+	spare    []string // model cadangan di layanan yang sama
+	onSwitch func(from, to string)
 
 	claude anthropic.Client // hanya untuk provider claude
 	http   *http.Client
@@ -40,6 +46,11 @@ func New(a store.AISettings, local bool, opts ...option.RequestOption) (*Client,
 		return nil, &Error{Msg: "Layanan AI tidak dikenal"}
 	}
 	c := &Client{provider: p.ID, base: p.base, key: a.Key, model: a.Model}
+	// Pengguna model berbayar OpenRouter tidak dipindah ke model gratis, karena
+	// sebagian penyedianya menyimpan isi permintaan.
+	if p.ID != "openrouter" || isFree(a.Model) {
+		c.spare = p.prefer
+	}
 	switch {
 	case p.ID == "other":
 		var err error
@@ -57,6 +68,9 @@ func New(a store.AISettings, local bool, opts ...option.RequestOption) (*Client,
 	return c, nil
 }
 
+// OnSwitch memanggil f sebelum mencoba model cadangan.
+func (c *Client) OnSwitch(f func(from, to string)) { c.onSwitch = f }
+
 // Error adalah kegagalan dengan pesan yang boleh dilihat pengguna.
 type Error struct {
 	Msg    string
@@ -65,6 +79,9 @@ type Error struct {
 
 // Limited berarti kuota habis: wajar pada paket gratis dan pulih sendiri.
 func (e *Error) Limited() bool { return e.status == http.StatusTooManyRequests }
+
+// busy berarti model ini sedang tidak melayani, tetapi model lain mungkin bisa.
+func (e *Error) busy() bool { return e.Limited() || e.status >= 500 }
 
 func (e *Error) Error() string { return e.Msg }
 
@@ -211,7 +228,7 @@ func (c *Client) ask(ctx context.Context, system, user string, schema map[string
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 	if c.provider != "claude" {
-		return c.chat(ctx, system, user, schema)
+		return c.fallback(ctx, system, user, schema)
 	}
 	params := anthropic.BetaMessageNewParams{
 		Model:     c.model,
@@ -244,6 +261,45 @@ func (c *Client) ask(ctx context.Context, system, user string, schema map[string
 	return text, false, nil
 }
 
+// fallback mencoba model pilihan pengguna, lalu cadangannya bila model itu
+// sedang penuh. Model yang berhasil dipakai terus selama Client ini hidup.
+func (c *Client) fallback(ctx context.Context, system, user string, schema map[string]any) (text string, refused bool, err error) {
+	models := []string{c.model}
+	for _, m := range c.spare {
+		if m != c.model {
+			models = append(models, m)
+		}
+	}
+	var first error
+	for i, m := range models {
+		if i > 0 {
+			slog.Info("beralih ke model cadangan", "dari", c.model, "ke", m)
+			if c.onSwitch != nil {
+				c.onSwitch(models[i-1], m)
+			}
+		}
+		tctx, cancel := ctx, context.CancelFunc(func() {})
+		if i < len(models)-1 {
+			tctx, cancel = context.WithTimeout(ctx, tryTimeout)
+		}
+		text, refused, err = c.chat(tctx, m, system, user, schema)
+		cancel()
+		if err == nil {
+			c.model = m
+			return text, refused, nil
+		}
+		e, ok := errors.AsType[*Error](err)
+		if first == nil {
+			first = err
+		}
+		// Cadangan boleh saja tidak tersedia untuk kunci ini; kegagalan model pilihanlah yang dilaporkan.
+		if ctx.Err() != nil || i == 0 && !(ok && e.busy()) {
+			break
+		}
+	}
+	return "", false, first
+}
+
 var claudeModels = anthropic.ModelListParams{Limit: anthropic.Int(100)}
 
 func explain(err error) error {
@@ -267,7 +323,7 @@ func failure(status int, detail string) error {
 	case status == http.StatusTooManyRequests:
 		msg = "Kuota layanan AI habis untuk sementara"
 	case status >= 500:
-		msg = "Layanan AI sedang bermasalah"
+		msg = "Model AI ini sedang penuh atau bermasalah. Coba lagi nanti atau pilih model lain."
 	case detail != "":
 		msg += ": " + cut(detail, 300)
 	}
