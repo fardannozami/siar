@@ -1,6 +1,9 @@
 package worker
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestMatches(t *testing.T) {
 	for _, c := range []struct {
@@ -22,5 +25,13 @@ func TestMatches(t *testing.T) {
 		if got := Matches(c.mode, []string{"lain", c.keyword}, c.text); got != c.want {
 			t.Errorf("%s %q di %q = %v", c.mode, c.keyword, c.text, got)
 		}
+	}
+}
+
+func TestCasual(t *testing.T) {
+	got := casual([]string{"siap kak", "siap kak", "wa aku di 0812-3456-789", "email a@b.com", "cek https://x.id", "OTP nya 12", "Hai @budi, ini linknya ya", "jam 7 ya, 2 orang"},
+		[]string{"Hai {username}, ini linknya"})
+	if !slices.Equal(got, []string{"siap kak", "jam 7 ya, 2 orang"}) {
+		t.Errorf("%q", got)
 	}
 }

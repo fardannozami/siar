@@ -4,7 +4,6 @@ import { useRoute } from 'vue-router'
 import AIProvider from '../components/AIProvider.vue'
 import Failed from '../components/Failed.vue'
 import Icon from '../components/Icon.vue'
-import Segmented from '../components/Segmented.vue'
 import Skeleton from '../components/Skeleton.vue'
 import { api, message, type Channel, type Persona } from '../api'
 
@@ -18,14 +17,16 @@ const error = ref('')
 const busy = ref(false)
 const learning = ref(false)
 const done = ref(false)
-const form = reactive({ mode: 'mine' as string, persona: '', facts: '', pasted: '' })
+const form = reactive({ persona: '', facts: '', pasted: '' })
 const comment = ref('')
 const trying = ref(false)
 const tryError = ref('')
 const draft = ref<{ text: string; reason: string } | null>(null)
 
+// Persona yang belum diubah tetap mengikuti hasil belajar terbaru.
+const custom = computed(() => !!form.persona.trim() && form.persona.trim() !== saved.value?.learned)
 const path = computed(() => `/channels/${channel.value}/persona`)
-const body = () => ({ custom: form.mode === 'own', persona: form.persona, facts: form.facts, pasted: form.pasted.split('\n') })
+const body = () => ({ custom: custom.value, persona: custom.value ? form.persona : '', facts: form.facts, pasted: form.pasted.split('\n') })
 
 async function load() {
   loading.value = true
@@ -35,7 +36,7 @@ async function load() {
     channel.value ||= channels.value.find((c) => c.id === route.query.channel)?.id ?? channels.value[0]?.id ?? ''
     if (!channel.value) return
     const p = saved.value = await api<Persona>('GET', path.value)
-    Object.assign(form, { mode: p.custom ? 'own' : 'mine', persona: p.persona, facts: p.facts, pasted: p.pasted.join('\n') })
+    Object.assign(form, { persona: p.custom ? p.persona : p.learned, facts: p.facts, pasted: p.pasted.join('\n') })
     draft.value = null
     done.value = false
     if (p.ready && !p.learned_at) learn()
@@ -52,10 +53,12 @@ function ready(on: boolean) {
 async function learn() {
   learning.value = true
   error.value = ''
-  const at = channel.value
+  const at = channel.value, kept = custom.value
   try {
     const p = await api<Persona>('POST', `${path.value}/learn`)
-    if (at === channel.value) saved.value = p
+    if (at !== channel.value) return
+    saved.value = p
+    if (!kept) form.persona = p.learned
   } catch (e) { error.value = message(e) } finally { learning.value = false }
 }
 async function save(relearn = false) {
@@ -69,10 +72,8 @@ async function save(relearn = false) {
     if (p.ready && (relearn || form.pasted !== before)) await learn()
   } catch (e) { error.value = message(e) } finally { busy.value = false }
 }
-// Menulis sendiri dimulai dari gaya yang sudah dipelajari, bukan dari kotak kosong.
-function pick(mode: string) {
-  if (mode === 'own' && !form.persona) form.persona = saved.value?.learned ?? ''
-  form.mode = mode
+function reset() {
+  form.persona = saved.value!.learned
   done.value = false
 }
 async function attempt() {
@@ -83,10 +84,11 @@ async function attempt() {
 }
 
 const origin = computed(() => {
-  const p = saved.value!, n = p.examples.length + p.pasted.length
-  if (p.source === 'replies') return `Dipelajari dari ${n} balasan Anda.`
-  if (p.source === 'captions') return `${n ? `Baru ${n} balasan Anda yang terbaca` : 'Instagram belum membagikan balasan lama Anda'}, jadi gaya ini terutama diambil dari caption. Tempel beberapa balasan Anda di bawah supaya lebih mirip.`
-  return 'Belum ada balasan atau caption yang bisa dipelajari, jadi AI memakai gaya umum. Tempel beberapa balasan Anda di bawah supaya lebih mirip.'
+  const p = saved.value!, replies = p.examples.length + p.pasted.length
+  const parts = [replies && `${replies} balasan komentar`, p.dms && `${p.dms} DM`, p.captions && `${p.captions} caption`].filter(Boolean)
+  if (!parts.length) return 'Belum ada tulisan Anda yang bisa dipelajari, jadi bawaannya memakai gaya umum.'
+  const missing = [!replies && 'balasan komentar', !p.dms && 'DM'].filter(Boolean).join(' dan ')
+  return `Bawaan dipelajari dari ${new Intl.ListFormat('id-ID').format(parts as string[])} Anda.${missing ? ` Belum ada ${missing} yang bisa dibaca dari Instagram.` : ''}`
 })
 </script>
 
@@ -105,15 +107,12 @@ const origin = computed(() => {
         </label>
 
         <section class="card pad stack tight">
-          <h2>Gaya bicara</h2>
-          <Segmented :model-value="form.mode" :options="[{ id: 'mine', label: 'Ikuti gaya saya' }, { id: 'own', label: 'Tulis sendiri' }]" label="Gaya bicara" @update:model-value="pick" />
-          <textarea v-if="form.mode === 'own'" v-model="form.persona" class="input tall" aria-label="Persona" maxlength="3000" placeholder="Santai dan hangat. Pakai aku dan kak. Jawab satu kalimat, boleh pakai 🙌." required />
-          <p v-else-if="learning" class="muted" role="status">Mempelajari balasan Anda…</p>
-          <template v-else-if="saved.learned_at">
-            <p class="learned">{{ saved.learned }}</p>
-            <p class="muted small">{{ origin }}</p>
-          </template>
-          <button v-if="form.mode === 'mine' && !learning" type="button" class="btn pill self" :disabled="busy" @click="save(true)">{{ saved.learned_at ? 'Pelajari lagi' : 'Pelajari gaya saya' }}</button>
+          <div><h2>Persona</h2><p class="muted small">Cara AI berbicara saat membalas. Ubah sesuka Anda.</p></div>
+          <p v-if="learning && !form.persona" class="muted" role="status">Mempelajari cara Anda menulis…</p>
+          <textarea v-else v-model="form.persona" class="input tall" aria-label="Persona" maxlength="3000" :disabled="learning" placeholder="Santai dan hangat. Pakai aku dan kak. Jawab satu kalimat, boleh pakai 🙌." />
+          <p v-if="saved.learned_at" class="muted small">{{ origin }}</p>
+          <div class="row"><button v-if="custom && saved.learned_at" type="button" class="btn pill" @click="reset">Kembalikan ke bawaan</button><button type="button" class="btn pill" :disabled="busy || learning" @click="save(true)">{{ learning ? 'Mempelajari…' : saved.learned_at ? 'Pelajari lagi' : 'Pelajari gaya saya' }}</button></div>
+          <p class="muted small">Saat mempelajari, Siar mengirim balasan, DM, dan caption yang Anda tulis ke layanan AI Anda. Pesan lawan bicara tidak dikirim, dan DM berisi nomor, tautan, atau sandi dilewati.</p>
         </section>
 
         <label class="field">Contoh balasan Anda<textarea v-model="form.pasted" class="input" placeholder="makasih yaa kak 🙌&#10;udah aku dm yaa, cek ya" /><span class="muted small">Satu balasan per baris. Contoh ini didahulukan dari balasan yang dibaca Siar.</span></label>
@@ -147,5 +146,5 @@ const origin = computed(() => {
 .ask { display: flex; gap: 8px; }
 .ask .input { flex: 1; }
 .ask .btn { flex: none; }
-@media (max-width: 767px) { .wide { display: none; } .actions, .ask { display: grid; } .tight > .track { width: 100%; } .self { width: auto; } }
+@media (max-width: 767px) { .wide { display: none; } .actions, .ask { display: grid; } }
 </style>

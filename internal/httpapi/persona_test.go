@@ -145,16 +145,16 @@ func TestAIReply(t *testing.T) {
 		t.Fatalf("%+v", p)
 	}
 	e.call(e.c, "POST", path+"/learn", nil, 200, &p)
-	if p.Learned != "Santai, pakai yaa." || p.Source != "replies" || len(p.Examples) != 4 || p.Facts != "Buku Rp10.000" {
+	if p.Learned != "Santai, pakai yaa." || p.DMs != 2 || p.Captions != 1 || len(p.Examples) != 4 || p.Facts != "Buku Rp10.000" {
 		t.Fatalf("%+v", p)
 	}
-	if got := fake.last(); strings.Contains(got, "makasih yaa kak") || !strings.Contains(got, "asiap") {
+	if got := fake.last(); strings.Contains(got, "makasih yaa kak") || strings.Contains(got, "1234567890") || !strings.Contains(got, "asiap") || !strings.Contains(got, "boleh banget yaa") {
 		t.Errorf("bahan belajar salah: %s", got)
 	}
 
 	var d ai.Draft
 	e.call(e.c, "POST", path+"/try", map[string]any{"comment": "berapa kak", "facts": "Buku Rp20.000"}, 200, &d)
-	if got := fake.last(); d.Text != "makasih yaa @penonton" || !strings.Contains(got, "Rp20.000") || !strings.Contains(got, "Santai, pakai yaa.") || !strings.Contains(got, "siapp, minggu depan") {
+	if got := fake.last(); d.Text != "makasih yaa @penonton" || strings.Contains(got, "boleh banget yaa") || !strings.Contains(got, "Rp20.000") || !strings.Contains(got, "Santai, pakai yaa.") || !strings.Contains(got, "siapp, minggu depan") {
 		t.Errorf("%+v\n%s", d, got)
 	}
 	e.call(e.c, "POST", path+"/try", map[string]any{"comment": "hai", "custom": true, "persona": "Formal."}, 200, &d)

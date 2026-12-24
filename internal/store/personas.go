@@ -23,7 +23,8 @@ type Persona struct {
 	Pasted    []string   `json:"pasted"`
 	Learned   string     `json:"learned"`
 	Examples  []Exchange `json:"examples"`
-	Source    string     `json:"source"` // replies | captions | none
+	DMs       int        `json:"dms"`      // jumlah DM yang dipelajari; isinya tidak disimpan
+	Captions  int        `json:"captions"` // jumlah caption yang dipelajari
 	LearnedAt *time.Time `json:"learned_at"`
 }
 
@@ -38,7 +39,7 @@ func (p Persona) Voice() string {
 // GetPersona mengembalikan persona kosong bila kanal belum punya. Pemanggil
 // memastikan kanal milik pengguna.
 func (s *Store) GetPersona(ctx context.Context, channelID string) (Persona, error) {
-	rows, _ := s.db.Query(ctx, `SELECT channel_id, custom, persona, facts, pasted, learned, examples, source, learned_at
+	rows, _ := s.db.Query(ctx, `SELECT channel_id, custom, persona, facts, pasted, learned, examples, dms, captions, learned_at
 		FROM personas WHERE channel_id = $1`, channelID)
 	p, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[Persona])
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -57,10 +58,16 @@ func (s *Store) SavePersona(ctx context.Context, p Persona) error {
 
 // SaveLearned menyimpan hasil belajar tanpa menyentuh pilihan pengguna.
 func (s *Store) SaveLearned(ctx context.Context, p Persona) error {
-	_, err := s.db.Exec(ctx, `INSERT INTO personas (channel_id, learned, examples, source, learned_at) VALUES ($1, $2, $3, $4, now())
-		ON CONFLICT (channel_id) DO UPDATE SET learned = $2, examples = $3, source = $4, learned_at = now()`,
-		p.ChannelID, p.Learned, p.Examples, p.Source)
+	_, err := s.db.Exec(ctx, `INSERT INTO personas (channel_id, learned, examples, dms, captions, learned_at) VALUES ($1, $2, $3, $4, $5, now())
+		ON CONFLICT (channel_id) DO UPDATE SET learned = $2, examples = $3, dms = $4, captions = $5, learned_at = now()`,
+		p.ChannelID, p.Learned, p.Examples, p.DMs, p.Captions)
 	return err
+}
+
+// RuleDMs mengembalikan teks DM otomatis di kanal, supaya tidak dikira tulisan spontan pengguna.
+func (s *Store) RuleDMs(ctx context.Context, channelID string) ([]string, error) {
+	rows, _ := s.db.Query(ctx, `SELECT dm_text FROM auto_replies WHERE channel_id = $1 AND dm_text <> ''`, channelID)
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 // AIRepliesToday menghitung komentar yang diserahkan ke AI dalam 24 jam terakhir.

@@ -22,7 +22,7 @@ export interface ReplyLog {
 }
 export interface Persona {
   custom: boolean; persona: string; facts: string; pasted: string[]; learned: string; examples: { comment: string; reply: string }[]
-  source: '' | 'replies' | 'captions' | 'none'; learned_at: string | null; ready: boolean
+  dms: number; captions: number; learned_at: string | null; ready: boolean
 }
 export interface PlatformPost { id: string; caption: string; thumbnail: string; url: string; comments: number; created_at: string }
 export interface Media {

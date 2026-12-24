@@ -45,6 +45,8 @@ type OwnReply struct{ CommentID, Comment, Reply string }
 // VoiceSource diimplementasikan platform yang bisa membaca balasan lama pemilik akun.
 type VoiceSource interface {
 	OwnReplies(ctx context.Context, t Token, username string, media []MediaItem) ([]OwnReply, error)
+	// OwnMessages mengembalikan DM yang ditulis pemilik akun, tanpa pesan lawan bicaranya.
+	OwnMessages(ctx context.Context, t Token, username string) ([]string, error)
 }
 
 // Undelivered bernilai true bila kegagalan membuktikan pesan belum terkirim:
@@ -214,6 +216,48 @@ func (p *Instagram) OwnReplies(ctx context.Context, t Token, username string, me
 	return out, nil
 }
 
+func (p *Instagram) OwnMessages(ctx context.Context, t Token, username string) ([]string, error) {
+	out := []string{}
+	q := url.Values{"platform": {"instagram"}, "fields": {"messages.limit(20){message,from}"}, "limit": {"20"}}
+	for range 3 { // seperti komentar, halaman kosong belum tentu yang terakhir
+		var v struct {
+			Data []struct {
+				Messages struct {
+					Data []struct {
+						Text string `json:"message"`
+						From struct {
+							ID       string `json:"id"`
+							Username string `json:"username"`
+						} `json:"from"`
+					} `json:"data"`
+				} `json:"messages"`
+			} `json:"data"`
+			Paging struct {
+				Next    string `json:"next"`
+				Cursors struct {
+					After string `json:"after"`
+				} `json:"cursors"`
+			} `json:"paging"`
+		}
+		if err := metaGet(ctx, p.Graph+"/"+p.Version+"/me/conversations", t.Access, q, &v); err != nil {
+			return out, err
+		}
+		for _, c := range v.Data {
+			for _, m := range c.Messages.Data {
+				own := m.From.ID != "" && m.From.ID == t.Subject || username != "" && strings.EqualFold(m.From.Username, username)
+				if text := strings.TrimSpace(m.Text); own && text != "" {
+					out = append(out, text)
+				}
+			}
+		}
+		if v.Paging.Next == "" || v.Paging.Cursors.After == "" {
+			break
+		}
+		q.Set("after", v.Paging.Cursors.After)
+	}
+	return out, nil
+}
+
 func (p *Instagram) ReplyComment(ctx context.Context, t Token, commentID, text string) error {
 	_, err := call(ctx, request{method: http.MethodPost, url: p.Graph + "/" + p.Version + "/" + url.PathEscape(commentID) + "/replies",
 		bearer: t.Access, json: map[string]string{"message": text}, classify: classifyMeta}, nil)
@@ -245,6 +289,10 @@ func (*Demo) Comments(context.Context, Token, string, time.Time) ([]Comment, err
 func (*Demo) OwnReplies(context.Context, Token, string, []MediaItem) ([]OwnReply, error) {
 	return []OwnReply{{"d1", "keren kak!", "makasih yaa kak 🙌"}, {"d2", "mau link nya dong", "{username} udah aku dm yaa"}, {"d3", "ini pakai apa?", "pakai Go aja kak hehe"},
 		{"d4", "🔥🔥", "🔥🙌"}, {"d5", "ditunggu part 2", "siapp, minggu depan yaa kak"}}, nil
+}
+
+func (*Demo) OwnMessages(context.Context, Token, string) ([]string, error) {
+	return []string{"halo kak, boleh banget yaa", "siapp aku cek dulu yaa", "transfer ke rekening 1234567890 ya"}, nil
 }
 
 func (*Demo) ReplyComment(context.Context, Token, string, string) error          { return nil }

@@ -104,3 +104,20 @@ func TestInstagramOwnReplies(t *testing.T) {
 		t.Errorf("%+v %v", got, err)
 	}
 }
+
+func TestInstagramOwnMessages(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("after") == "" { // halaman kosong yang masih punya lanjutan
+			_, _ = w.Write([]byte(`{"data":[],"paging":{"next":"x","cursors":{"after":"2"}}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":[{"messages":{"data":[{"message":"siap kak","from":{"id":"99"}},{"message":"rahasia budi","from":{"id":"5","username":"budi"}},{"message":"","from":{"id":"99"}}]}}]}`))
+	}))
+	defer ts.Close()
+	p := &Instagram{Graph: ts.URL, Version: "v1"}
+	got, err := p.OwnMessages(t.Context(), Token{Access: "x", Subject: "99"}, "aku")
+	if err != nil || !slices.Equal(got, []string{"siap kak"}) {
+		t.Errorf("%q %v", got, err)
+	}
+}
