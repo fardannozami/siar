@@ -47,7 +47,7 @@ async function submit() {
       <button class="btn primary" :disabled="busy">{{ registering ? 'Buat akun' : 'Masuk' }}</button>
       <a v-if="setup.google" class="btn" href="/api/auth/google/start"><GoogleMark />Lanjutkan dengan Google</a>
       <button v-if="setup.registration && !setup.first_run" type="button" class="btn" @click="registering = !registering">{{ registering ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar' }}</button>
-      <a v-if="setup.privacy" class="privasi muted small" href="/privacy">Kebijakan privasi</a>
+      <p v-if="setup.privacy" class="privasi muted small"><a href="/terms">Ketentuan layanan</a><a href="/privacy">Kebijakan privasi</a></p>
     </form>
   </main>
 </template>
@@ -60,7 +60,8 @@ form { width: min(400px, 100%); padding: 32px; border-radius: var(--r-card); bac
 img { border-radius: 9px; }
 h1 { margin-bottom: 4px; }
 .btn { width: 100%; }
-.privasi { justify-self: start; align-self: flex-start; padding: 12px 0; margin-bottom: -12px; }
+.privasi { display: flex; flex-wrap: wrap; gap: 0 20px; justify-self: start; align-self: flex-start; margin: 0 0 -12px; }
+.privasi a { padding: 12px 0; }
 @media (max-width: 767px) {
   .login { place-items: start stretch; padding-top: calc(48px + env(safe-area-inset-top)); background: var(--surface); }
   form { width: 100%; padding: 0; background: none; box-shadow: none; }

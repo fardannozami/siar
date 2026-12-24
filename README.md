@@ -38,7 +38,7 @@ Meta juga meminta alamat yang dipanggil saat pengguna mencabut izin atau meminta
 - Deauthorize callback URL: `{PUBLIC_URL}/api/oauth/{platform}/deauthorize`
 - Data deletion request URL: `{PUBLIC_URL}/api/oauth/{platform}/delete`
 
-Meta meminta alamat kebijakan privasi dan penghapusan data sebelum aplikasi bisa dijadikan Live. Isi `CONTACT_EMAIL`, lalu pakai `{PUBLIC_URL}/privacy` dan `{PUBLIC_URL}/data-deletion`. Email itu tampil untuk umum. Sesuaikan isinya di `internal/httpapi/privacy.html` bila server Anda memperlakukan data secara berbeda.
+TikTok juga meminta ketentuan layanan: `{PUBLIC_URL}/terms`. Meta meminta alamat kebijakan privasi dan penghapusan data sebelum aplikasi bisa dijadikan Live. Isi `CONTACT_EMAIL`, lalu pakai `{PUBLIC_URL}/privacy` dan `{PUBLIC_URL}/data-deletion`. Email itu tampil untuk umum. Sesuaikan isinya di `internal/httpapi/privacy.html` bila server Anda memperlakukan data secara berbeda.
 
 ## Masuk dengan Google
 

@@ -15,11 +15,15 @@ import (
 //go:embed privacy.html
 var privacyHTML string
 
-var privacyPage = template.Must(template.New("privacy").Parse(privacyHTML))
+//go:embed terms.html
+var termsHTML string
 
-// privacy menyajikan kebijakan privasi atau petunjuk penghapusan data tanpa
+var privacyPage = template.Must(template.Must(template.New("privacy").Parse(privacyHTML)).Parse(termsHTML))
+
+// privacy menyajikan kebijakan privasi, ketentuan layanan, atau petunjuk penghapusan data tanpa
 // login dan tanpa JavaScript, supaya bisa dibaca pemeriksa dari platform.
-func (s *Server) privacy(deletion bool) http.HandlerFunc {
+func (s *Server) privacy(page string) http.HandlerFunc {
+	deletion := page == "deletion"
 	return func(w http.ResponseWriter, r *http.Request) {
 		if s.Config.ContactEmail == "" {
 			http.Error(w, "Halaman ini belum tersedia: CONTACT_EMAIL belum diisi.", http.StatusNotFound)
@@ -29,7 +33,7 @@ func (s *Server) privacy(deletion bool) http.HandlerFunc {
 		if u, err := url.Parse(host); err == nil {
 			host = u.Host
 		}
-		data := map[string]any{"Email": s.Config.ContactEmail, "Host": host, "Deletion": deletion}
+		data := map[string]any{"Email": s.Config.ContactEmail, "Host": host, "Deletion": deletion, "Terms": page == "terms"}
 		if code := r.URL.Query().Get("id"); deletion && code != "" {
 			d, err := s.Store.GetDeletionRequest(r.Context(), code)
 			if err != nil && !errors.Is(err, store.ErrNotFound) {

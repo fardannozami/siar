@@ -5,5 +5,5 @@ import vue from '@vitejs/plugin-vue'
 export default defineConfig({
   plugins: [vue()],
   build: { assetsInlineLimit: 0 }, // CSP melarang font data:
-  server: { proxy: { '/api': 'http://localhost:8080', '/privacy': 'http://localhost:8080' } },
+  server: { proxy: { '/api': 'http://localhost:8080', '/privacy': 'http://localhost:8080', '/terms': 'http://localhost:8080' } },
 })

@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#ffffff">
 <script src="/theme.js"></script>
 <link rel="icon" href="/icon.svg">
-<title>{{if .Deletion}}Penghapusan data / Data deletion{{else}}Kebijakan privasi / Privacy policy{{end}} - Siar</title>
+<title>{{if .Terms}}Ketentuan layanan / Terms of service{{else if .Deletion}}Penghapusan data / Data deletion{{else}}Kebijakan privasi / Privacy policy{{end}} - Siar</title>
 <style>
 :root { color-scheme: light; --bg: #fff; --text: #21201c; --muted: #63635e; --line: #dad9d6; }
 :root[data-theme='dark'] { color-scheme: dark; --bg: #080807; --text: #eeeeec; --muted: #b5b3ad; --line: #3b3a37; }
@@ -37,7 +37,7 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
 </header>
 
 <section id="id">
-{{if .Deletion}}
+{{if .Terms}}{{template "syarat" .}}{{else if .Deletion}}
 <h1>Penghapusan data</h1>
 <p class="muted">Cara menghapus data Anda dari Siar di {{.Host}}. Lihat juga <a href="/privacy">kebijakan privasi</a>.</p>
 {{with .Status}}<p class="status"><strong>Status permintaan:</strong>
@@ -66,7 +66,7 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
 
 <h2>Pihak yang menerima data</h2>
 <ul>
-  <li><strong>Platform yang Anda hubungkan</strong>, seperti Instagram, Threads, YouTube, dan LinkedIn, menerima post dan balasan yang Anda kirim. Fitur YouTube memakai YouTube API Services; dengan memakainya, Anda tunduk pada <a href="https://www.youtube.com/t/terms">Ketentuan Layanan YouTube</a> dan <a href="https://policies.google.com/privacy">Kebijakan Privasi Google</a>. Izinnya bisa dicabut di <a href="https://myaccount.google.com/connections">Akun Google</a>.</li>
+  <li><strong>Platform yang Anda hubungkan</strong>, seperti Instagram, Threads, YouTube, TikTok, dan LinkedIn, menerima post dan balasan yang Anda kirim. Fitur YouTube memakai YouTube API Services; dengan memakainya, Anda tunduk pada <a href="https://www.youtube.com/t/terms">Ketentuan Layanan YouTube</a> dan <a href="https://policies.google.com/privacy">Kebijakan Privasi Google</a>. Izinnya bisa dicabut di <a href="https://myaccount.google.com/connections">Akun Google</a>.</li>
   <li><strong>Layanan AI yang Anda pilih</strong>, bila balasan AI dipakai, menerima isi komentar, username penulisnya, caption post, serta contoh tulisan Anda. Kebijakan layanan itu berlaku untuk data tersebut. Sebagian paket gratis memakai data untuk melatih modelnya.</li>
   <li><strong>Asisten AI yang Anda sambungkan</strong> dengan token dapat membaca data kanal, post, komentar, dan metrik Anda.</li>
   <li><strong>Penyedia jaringan</strong> yang menghubungkan server Siar ke internet meneruskan lalu lintas halaman ini.</li>
@@ -87,7 +87,7 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
 </section>
 
 <section id="en" lang="en">
-{{if .Deletion}}
+{{if .Terms}}{{template "terms" .}}{{else if .Deletion}}
 <h1>Data deletion</h1>
 <p class="muted">How to delete your data from Siar at {{.Host}}. See also the <a href="/privacy#en">privacy policy</a>.</p>
 {{with .Status}}<p class="status"><strong>Request status:</strong>
@@ -116,7 +116,7 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
 
 <h2>Who receives data</h2>
 <ul>
-  <li><strong>Platforms you connect</strong>, such as Instagram, Threads, YouTube and LinkedIn, receive the posts and replies you send. YouTube features use YouTube API Services; by using them you agree to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a> and the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. You can revoke access in your <a href="https://myaccount.google.com/connections">Google Account</a>.</li>
+  <li><strong>Platforms you connect</strong>, such as Instagram, Threads, YouTube, TikTok and LinkedIn, receive the posts and replies you send. YouTube features use YouTube API Services; by using them you agree to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a> and the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. You can revoke access in your <a href="https://myaccount.google.com/connections">Google Account</a>.</li>
   <li><strong>The AI service you choose</strong>, if AI replies are used, receives the comment text, its author's username, the post caption and samples of your writing. That service's own policy applies to this data. Some free plans use data to train their models.</li>
   <li><strong>AI assistants you connect</strong> with a token can read your channel data, posts, comments and metrics.</li>
   <li><strong>The network provider</strong> connecting the Siar server to the internet carries this site's traffic.</li>
