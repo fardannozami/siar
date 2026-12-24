@@ -121,14 +121,17 @@ func (s *Store) HasUsers(ctx context.Context) (ok bool, err error) {
 }
 
 // CreateUser dengan onlyFirst hanya berhasil bila belum ada pengguna sama sekali.
-func (s *Store) CreateUser(ctx context.Context, email, name, hash string, onlyFirst bool) (u User, err error) {
+// NewUser punya kata sandi, akun Google, atau keduanya.
+type NewUser struct{ Email, Name, PasswordHash, GoogleID string }
+
+func (s *Store) CreateUser(ctx context.Context, n NewUser, onlyFirst bool) (u User, err error) {
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(7241002)`); err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, `INSERT INTO users (email, name, password_hash)
-			SELECT $1, $2, $3 WHERE NOT $4 OR NOT EXISTS (SELECT 1 FROM users)
-			RETURNING id, email, name`, email, name, hash, onlyFirst).Scan(&u.ID, &u.Email, &u.Name)
+		return tx.QueryRow(ctx, `INSERT INTO users (email, name, password_hash, google_id)
+			SELECT $1, $2, $3, NULLIF($5, '') WHERE NOT $4 OR NOT EXISTS (SELECT 1 FROM users)
+			RETURNING id, email, name`, n.Email, n.Name, n.PasswordHash, onlyFirst, n.GoogleID).Scan(&u.ID, &u.Email, &u.Name)
 	})
 	return u, translate(err)
 }
@@ -136,6 +139,34 @@ func (s *Store) CreateUser(ctx context.Context, email, name, hash string, onlyFi
 func (s *Store) UserByEmail(ctx context.Context, email string) (u User, hash string, err error) {
 	err = s.db.QueryRow(ctx, `SELECT id, email, name, password_hash FROM users WHERE email = $1`, email).Scan(&u.ID, &u.Email, &u.Name, &hash)
 	return u, hash, translate(err)
+}
+
+func (s *Store) UserByGoogle(ctx context.Context, googleID string) (u User, err error) {
+	err = s.db.QueryRow(ctx, `SELECT id, email, name FROM users WHERE google_id = $1`, googleID).Scan(&u.ID, &u.Email, &u.Name)
+	return u, translate(err)
+}
+
+// Logins melaporkan cara masuk yang dimiliki pengguna.
+func (s *Store) Logins(ctx context.Context, userID string) (password, google bool, err error) {
+	err = s.db.QueryRow(ctx, `SELECT password_hash <> '', google_id IS NOT NULL FROM users WHERE id = $1`, userID).Scan(&password, &google)
+	return password, google, translate(err)
+}
+
+func (s *Store) LinkGoogle(ctx context.Context, userID, googleID string) error {
+	tag, err := s.db.Exec(ctx, `UPDATE users SET google_id = $2 WHERE id = $1`, userID, googleID)
+	return affected(tag, err, ErrNotFound)
+}
+
+// UnlinkGoogle menolak bila Google satu-satunya cara masuk.
+func (s *Store) UnlinkGoogle(ctx context.Context, userID string) error {
+	tag, err := s.db.Exec(ctx, `UPDATE users SET google_id = NULL WHERE id = $1 AND password_hash <> ''`, userID)
+	return affected(tag, err, ErrConflict)
+}
+
+// SessionYounger melaporkan apakah sesi ini dibuat dalam rentang age terakhir.
+func (s *Store) SessionYounger(ctx context.Context, token string, ttl, age time.Duration) (ok bool, err error) {
+	err = s.db.QueryRow(ctx, `SELECT expires_at > $2 FROM sessions WHERE token_hash = $1`, secret.Hash(token), time.Now().Add(ttl-age)).Scan(&ok)
+	return ok, translate(err)
 }
 
 func (s *Store) CreateSession(ctx context.Context, token, userID string, ttl time.Duration) error {

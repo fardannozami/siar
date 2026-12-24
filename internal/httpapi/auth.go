@@ -65,7 +65,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return reply(w, http.StatusOK, map[string]bool{"registration": !has || s.Config.AllowRegistration, "first_run": !has, "privacy": s.Config.ContactEmail != ""})
+	return reply(w, http.StatusOK, map[string]bool{"registration": !has || s.Config.AllowRegistration, "first_run": !has, "privacy": s.Config.ContactEmail != "", "google": s.Google != nil})
 }
 
 type credentials struct{ Email, Password, Name string }
@@ -93,7 +93,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	u, err := s.Store.CreateUser(r.Context(), in.Email, in.Name, string(hash), !s.Config.AllowRegistration)
+	u, err := s.Store.CreateUser(r.Context(), store.NewUser{Email: in.Email, Name: in.Name, PasswordHash: string(hash)}, !s.Config.AllowRegistration)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		return fail(http.StatusForbidden, "pendaftaran ditutup")
@@ -130,19 +130,30 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 	} else if err != nil {
 		return err
 	}
-	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil || u.ID == "" {
+	usable := hash != "" // akun yang dibuat lewat Google belum punya kata sandi
+	if !usable {
+		hash = string(dummyHash)
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil || !usable || u.ID == "" {
 		return fail(http.StatusUnauthorized, "email atau kata sandi salah")
 	}
 	return s.startSession(w, r, u)
 }
 
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.User) error {
+	if err := s.openSession(w, r, u); err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, u)
+}
+
+func (s *Server) openSession(w http.ResponseWriter, r *http.Request, u store.User) error {
 	token := secret.Random()
 	if err := s.Store.CreateSession(r.Context(), token, u.ID, sessionTTL); err != nil {
 		return err
 	}
 	s.setCookie(w, token, int(sessionTTL.Seconds()))
-	return reply(w, http.StatusOK, u)
+	return nil
 }
 
 func (s *Server) setCookie(w http.ResponseWriter, v string, maxAge int) {

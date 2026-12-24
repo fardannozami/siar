@@ -30,6 +30,8 @@ type Config struct {
 	Workers           int
 	MaxUploadBytes    int64
 
+	Google OAuthApp // untuk masuk ke Siar
+
 	Instagram, Threads, YouTube, TikTok, LinkedIn OAuthApp
 
 	LinkedInPages   bool
@@ -54,6 +56,7 @@ func Load() (Config, error) {
 		AllowRegistration: os.Getenv("ALLOW_REGISTRATION") == "true",
 		Demo:              os.Getenv("DEMO") == "true",
 		ContactEmail:      os.Getenv("CONTACT_EMAIL"),
+		Google:            app("GOOGLE"),
 		Instagram:         app("INSTAGRAM"),
 		Threads:           app("THREADS"),
 		YouTube:           app("YOUTUBE"),

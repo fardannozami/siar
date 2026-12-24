@@ -44,14 +44,15 @@ func (s *scripted) Step(ctx context.Context, j *provider.Job) (provider.Result, 
 }
 
 type env struct {
-	srv  *httpapi.Server
-	t    *testing.T
-	base string
-	c    *http.Client
-	st   *store.Store
-	lib  *media.Library
-	reg  *provider.Registry
-	demo *scripted
+	srv    *httpapi.Server
+	t      *testing.T
+	base   string
+	c      *http.Client
+	st     *store.Store
+	lib    *media.Library
+	reg    *provider.Registry
+	demo   *scripted
+	schema string
 }
 
 func newEnv(t *testing.T) *env {
@@ -76,7 +77,7 @@ func newEnv(t *testing.T) *env {
 	st, err := store.Open(t.Context(), dsn, box)
 	must(t, err)
 	t.Cleanup(st.Close)
-	e := &env{t: t, st: st, demo: &scripted{}}
+	e := &env{t: t, st: st, demo: &scripted{}, schema: schema}
 	e.reg = provider.NewRegistry(e.demo)
 	ts := httptest.NewUnstartedServer(nil)
 	e.base = "http://" + ts.Listener.Addr().String()

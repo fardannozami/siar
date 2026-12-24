@@ -40,6 +40,12 @@ Meta juga meminta alamat yang dipanggil saat pengguna mencabut izin atau meminta
 
 Meta meminta alamat kebijakan privasi dan penghapusan data sebelum aplikasi bisa dijadikan Live. Isi `CONTACT_EMAIL`, lalu pakai `{PUBLIC_URL}/privacy` dan `{PUBLIC_URL}/data-deletion`. Email itu tampil untuk umum. Sesuaikan isinya di `internal/httpapi/privacy.html` bila server Anda memperlakukan data secara berbeda.
 
+## Masuk dengan Google
+
+Buat OAuth client jenis Web application di Google Cloud Console (Google Auth Platform > Clients), isi redirect URI `{PUBLIC_URL}/api/auth/google/callback`, lalu isi `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET`. Siar hanya meminta `openid`, `email`, dan `profile`, dan tidak menyimpan token Google.
+
+Akun yang sudah ada dihubungkan dari halaman Akun dengan kata sandi. Email yang sama tidak otomatis disambungkan, karena email pendaftar dengan kata sandi tidak diverifikasi. Akun Google baru hanya bisa mendaftar bila `ALLOW_REGISTRATION=true` atau belum ada pengguna.
+
 ## Cara kerja
 
 - `internal/provider`: OAuth, validasi, dan publikasi tiap platform. Menambah platform berarti mengimplementasikan interface `Provider`.

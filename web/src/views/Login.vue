@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import GoogleMark from '../components/GoogleMark.vue'
 import ThemeButton from '../components/ThemeButton.vue'
 import { api, message, session, type User } from '../api'
+import { googleError } from '../google'
 
 const router = useRouter()
-const setup = ref({ registration: false, first_run: false, privacy: false })
+const setup = ref({ registration: false, first_run: false, privacy: false, google: false })
 const registering = ref(false)
 const form = reactive({ name: '', email: '', password: '' })
-const error = ref('')
+const error = ref(googleError(useRoute().query.google))
 const busy = ref(false)
 
 onMounted(async () => {
@@ -43,6 +45,7 @@ async function submit() {
         <span v-if="registering" class="muted small">Minimal 10 karakter</span></label>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <button class="btn primary" :disabled="busy">{{ registering ? 'Buat akun' : 'Masuk' }}</button>
+      <a v-if="setup.google" class="btn" href="/api/auth/google/start"><GoogleMark />Lanjutkan dengan Google</a>
       <button v-if="setup.registration && !setup.first_run" type="button" class="btn" @click="registering = !registering">{{ registering ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar' }}</button>
       <a v-if="setup.privacy" class="privasi muted small" href="/privacy">Kebijakan privasi</a>
     </form>

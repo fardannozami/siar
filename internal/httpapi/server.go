@@ -23,6 +23,7 @@ type Server struct {
 	Library   *media.Library
 	Providers *provider.Registry
 	Web       fs.FS
+	Google    *provider.Google // nil = login Google mati
 
 	logins limiter
 }
@@ -63,6 +64,10 @@ func (s *Server) Handler() http.Handler {
 	pub("POST /api/auth/register", s.register)
 	pub("POST /api/auth/login", s.login)
 	pub("POST /api/auth/logout", s.logout)
+	pub("GET /api/auth/google/start", s.googleLogin)
+	mux.HandleFunc("GET /api/auth/google/callback", s.googleCallback)
+	auth("POST /api/account/google/link", s.googleLink)
+	auth("POST /api/account/google/unlink", s.googleUnlink)
 	auth("GET /api/me", func(w http.ResponseWriter, _ *http.Request, u store.User) error { return reply(w, http.StatusOK, u) })
 
 	auth("GET /api/account", s.account)

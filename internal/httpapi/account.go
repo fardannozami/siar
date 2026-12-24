@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -20,7 +21,33 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, u store.User) e
 	if err != nil {
 		return err
 	}
-	return reply(w, http.StatusOK, map[string]any{"other_sessions": n, "only_user": only})
+	password, google, err := s.Store.Logins(r.Context(), u.ID)
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{"other_sessions": n, "only_user": only, "has_password": password, "google": google})
+}
+
+// reauth memastikan tindakan penting dilakukan pemilik akun, dan mengembalikan hash
+// kata sandinya. Akun tanpa kata sandi harus baru saja masuk dengan Google.
+func (s *Server) reauth(r *http.Request, u store.User, password string) (hash string, err error) {
+	if !s.logins.allow(map[string]int{"pw:" + u.ID: 10}) {
+		return "", fail(http.StatusTooManyRequests, "terlalu banyak percobaan; coba lagi dalam 15 menit")
+	}
+	if _, hash, err = s.Store.UserByEmail(r.Context(), u.Email); err != nil {
+		return "", err
+	}
+	if hash == "" {
+		fresh, err := s.Store.SessionYounger(r.Context(), sessionToken(r), sessionTTL, 10*time.Minute)
+		if err == nil && !fresh {
+			err = fail(http.StatusUnprocessableEntity, "demi keamanan, keluar lalu masuk lagi dengan Google, kemudian ulangi dalam 10 menit")
+		}
+		return "", err
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
+		return "", fail(http.StatusUnprocessableEntity, "kata sandi salah") // bukan 401: sesinya masih sah
+	}
+	return hash, nil
 }
 
 // changePassword mengganti kata sandi dan mengeluarkan semua perangkat lain.
@@ -32,15 +59,9 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, u store.
 	if err := checkPassword(in.New); err != nil {
 		return err
 	}
-	if !s.logins.allow(map[string]int{"pw:" + u.ID: 10}) {
-		return fail(http.StatusTooManyRequests, "terlalu banyak percobaan; coba lagi dalam 15 menit")
-	}
-	_, old, err := s.Store.UserByEmail(r.Context(), u.Email)
+	old, err := s.reauth(r, u, in.Current)
 	if err != nil {
 		return err
-	}
-	if bcrypt.CompareHashAndPassword([]byte(old), []byte(in.Current)) != nil {
-		return fail(http.StatusUnprocessableEntity, "kata sandi saat ini salah") // bukan 401: sesinya masih sah
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(in.New), bcryptCost)
 	if err != nil {
@@ -65,15 +86,8 @@ func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request, u store.U
 	if err := read(w, r, &in); err != nil {
 		return err
 	}
-	if !s.logins.allow(map[string]int{"pw:" + u.ID: 10}) {
-		return fail(http.StatusTooManyRequests, "terlalu banyak percobaan; coba lagi dalam 15 menit")
-	}
-	_, hash, err := s.Store.UserByEmail(r.Context(), u.Email)
-	if err != nil {
+	if _, err := s.reauth(r, u, in.Password); err != nil {
 		return err
-	}
-	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil {
-		return fail(http.StatusUnprocessableEntity, "kata sandi salah")
 	}
 	files, err := s.Store.DeleteUser(r.Context(), u.ID)
 	if errors.Is(err, store.ErrLocked) {

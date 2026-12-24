@@ -52,7 +52,7 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
 
 <h2>Data yang disimpan</h2>
 <ul>
-  <li><strong>Akun Siar:</strong> nama, email, dan hash kata sandi. Kata sandi aslinya tidak disimpan.</li>
+  <li><strong>Akun Siar:</strong> nama, email, dan hash kata sandi. Kata sandi aslinya tidak disimpan. Bila Anda masuk dengan Google, Siar menerima ID akun Google, nama, dan email Anda, serta menyimpan ID itu. Token Google tidak disimpan, dan Siar tidak mengakses Gmail atau data Google lain.</li>
   <li><strong>Akun media sosial yang Anda hubungkan:</strong> ID, nama, username, alamat foto profil, dan token akses. Siar tidak pernah menerima kata sandi media sosial Anda.</li>
   <li><strong>Konten Anda:</strong> foto dan video yang diunggah, teks post, jadwal, dan hasil penerbitannya. Lokasi GPS dan metadata lain dihapus dari berkas saat diunggah.</li>
   <li><strong>Balasan komentar:</strong> aturan yang Anda buat, serta username penulis, isi komentar, dan status balasan untuk komentar yang ditangani. Komentar dibaca hanya untuk mencocokkannya dengan aturan Anda atau saat Anda memintanya.</li>
@@ -73,7 +73,7 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
 </ul>
 
 <h2>Keamanan dan cookie</h2>
-<p>Token media sosial dan kunci API dienkripsi dengan AES-256-GCM. Siar memakai satu cookie untuk menjaga Anda tetap masuk, berlaku 30 hari. Pilihan tema disimpan di browser Anda.</p>
+<p>Token media sosial dan kunci API dienkripsi dengan AES-256-GCM. Siar memakai satu cookie untuk menjaga Anda tetap masuk, berlaku 30 hari, dan satu cookie sementara selama masuk dengan Google. Pilihan tema disimpan di browser Anda.</p>
 
 <h2>Lama penyimpanan</h2>
 <p>Data disimpan selama akun Siar Anda ada atau sampai dihapus. Riwayat balasan komentar tidak terhapus otomatis.</p>
@@ -102,7 +102,7 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
 
 <h2>Data we store</h2>
 <ul>
-  <li><strong>Siar account:</strong> name, email and a password hash. The password itself is not stored.</li>
+  <li><strong>Siar account:</strong> name, email and a password hash. The password itself is not stored. If you sign in with Google, Siar receives your Google account ID, name and email, and stores that ID. Google tokens are not stored, and Siar does not access Gmail or other Google data.</li>
   <li><strong>Social accounts you connect:</strong> ID, name, username, profile picture address and access tokens. Siar never receives your social media password.</li>
   <li><strong>Your content:</strong> uploaded photos and videos, post text, schedules and publishing results. GPS location and other metadata are removed from files on upload.</li>
   <li><strong>Comment replies:</strong> the rules you create, plus the author's username, comment text and reply status for comments that were handled. Comments are read only to match them against your rules or when you ask for them.</li>
@@ -123,7 +123,7 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
 </ul>
 
 <h2>Security and cookies</h2>
-<p>Social media tokens and API keys are encrypted with AES-256-GCM. Siar uses one cookie to keep you signed in, valid for 30 days. Your theme choice is stored in your browser.</p>
+<p>Social media tokens and API keys are encrypted with AES-256-GCM. Siar uses one cookie to keep you signed in, valid for 30 days, and one temporary cookie while you sign in with Google. Your theme choice is stored in your browser.</p>
 
 <h2>Retention</h2>
 <p>Data is kept for as long as your Siar account exists or until it is deleted. The comment reply history is not deleted automatically.</p>

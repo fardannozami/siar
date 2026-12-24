@@ -57,6 +57,9 @@ func run() error {
 	slog.Info("siar berjalan", "addr", cfg.Addr, "public_url", cfg.PublicURL, "platform", reg.IDs())
 
 	api := &httpapi.Server{Config: cfg, Store: st, Library: lib, Providers: reg, Web: dist}
+	if a := cfg.Google; a.Configured() {
+		api.Google = provider.NewGoogle(a.ID, a.Secret, cfg.PublicURL+"/api/auth/google/callback")
+	}
 	srv := &http.Server{Addr: cfg.Addr, Handler: api.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	failed := make(chan error, 1)
 	go func() {
