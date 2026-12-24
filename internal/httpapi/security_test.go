@@ -71,6 +71,27 @@ func TestTokenNeedsPassword(t *testing.T) {
 	e.token(e.c)
 }
 
+func TestSecurityHeaders(t *testing.T) {
+	e := newEnv(t)
+	get := func() http.Header {
+		res, err := http.Get(e.base + "/healthz")
+		must(t, err)
+		res.Body.Close()
+		return res.Header
+	}
+	if h := get(); !strings.Contains(h.Get("Content-Security-Policy"), "form-action 'self'") {
+		t.Fatal(h)
+	}
+	old := e.srv.Config.PublicURL
+	for u, want := range map[string]bool{"http://localhost:8080": false, "https://siar.example.com": true} {
+		e.srv.Config.PublicURL = u
+		if got := get().Get("Strict-Transport-Security") != ""; got != want {
+			t.Fatalf("%s: HSTS %v", u, got)
+		}
+	}
+	e.srv.Config.PublicURL = old
+}
+
 func TestChangePassword(t *testing.T) {
 	e := newEnv(t)
 	cred := map[string]string{"email": "ganti@test.dev", "name": "Ganti", "password": "rahasia-sekali"}

@@ -130,16 +130,19 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /data-deletion", s.privacy("deletion"))
 	mux.HandleFunc("/", s.spa)
 
-	return securityHeaders(bodyDeadline(http.NewCrossOriginProtection().Handler(mux), bodyTimeout, uploadStall))
+	return s.securityHeaders(bodyDeadline(http.NewCrossOriginProtection().Handler(mux), bodyTimeout, uploadStall))
 }
 
-func securityHeaders(next http.Handler) http.Handler {
+func (s *Server) securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "same-origin")
-		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https: data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https: data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		if s.Config.Secure() {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
 		next.ServeHTTP(w, r)
 	})
 }
