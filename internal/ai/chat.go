@@ -64,6 +64,10 @@ func checkURL(raw string, local bool) (string, error) {
 	return u.String(), nil
 }
 
+// internal melengkapi pemeriksaan bawaan: CGNAT, serta alamat IPv6 yang membungkus IPv4 (NAT64 dan 6to4).
+var internal = []netip.Prefix{netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"), netip.MustParsePrefix("2002::/16")}
+
 var errPrivate = errors.New("alamat jaringan internal")
 
 // newHTTP menolak alamat internal supaya kolom alamat API tidak bisa dipakai
@@ -77,7 +81,7 @@ func newHTTP(local bool) *http.Client {
 				return err
 			}
 			ip := ap.Addr().Unmap()
-			if !ip.IsGlobalUnicast() || ip.IsPrivate() || netip.MustParsePrefix("100.64.0.0/10").Contains(ip) {
+			if !ip.IsGlobalUnicast() || ip.IsPrivate() || slices.ContainsFunc(internal, func(p netip.Prefix) bool { return p.Contains(ip) }) {
 				return errPrivate
 			}
 			return nil

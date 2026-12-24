@@ -45,7 +45,7 @@ func TestClaude(t *testing.T) {
 }
 
 func TestPrivateAddress(t *testing.T) {
-	for _, u := range []string{"https://127.0.0.1:1/v1", "https://[::1]:1", "https://10.0.0.1", "https://192.168.1.1", "https://169.254.169.254", "https://100.64.0.1", "https://localhost:1"} {
+	for _, u := range []string{"https://127.0.0.1:1/v1", "https://[::1]:1", "https://10.0.0.1", "https://192.168.1.1", "https://169.254.169.254", "https://100.64.0.1", "https://localhost:1", "https://[64:ff9b::7f00:1]:1", "https://[2002:7f00:1::]:1"} {
 		c, err := New(store.AISettings{Provider: "other", BaseURL: u}, false)
 		if err != nil {
 			t.Fatal(u, err)
