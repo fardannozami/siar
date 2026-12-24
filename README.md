@@ -42,6 +42,8 @@ Redirect URI: `{PUBLIC_URL}/api/oauth/{platform}/callback`.
 
 **Mencegah post ganda.** Progres disimpan sebelum setiap langkah yang tidak bisa dibatalkan. Bila koneksi putus tepat saat menerbitkan dan platform tidak menyediakan cara memeriksanya, status menjadi "Perlu dicek" dan tidak diulang otomatis. Kegagalan sementara lain diulang sampai 8 kali.
 
+**Balas otomatis (Instagram).** Aturan mencocokkan kata di komentar, lalu membalas komentarnya, mengirim DM, atau keduanya. Komentar diperiksa tiap menit tanpa webhook. Tiap komentar dicatat sebelum dibalas, jadi tidak ada balasan ganda walau server mati di tengah jalan. Butuh izin `instagram_business_manage_comments` dan `instagram_business_manage_messages`, yang hanya diminta saat fitur ini diaktifkan. DM hanya bisa dikirim sekali per orang dalam 7 hari sejak komentarnya.
+
 **Asisten AI (MCP).** `/mcp` menyajikan Siar lewat MCP Streamable HTTP. Buat token di menu Asisten AI; halamannya menampilkan konfigurasi untuk Claude Code, Codex, OpenCode, Command Code, Antigravity, Cursor, VS Code, dan aplikasi lain.
 
 Alatnya: `list_channels`, `list_media`, `request_media_upload`, `list_posts`, `get_post`, `create_post`, `update_post`, `delete_post`, `retry_target`. Token hanya disimpan sebagai hash dan bisa dicabut kapan saja. Klien yang hanya mendukung login OAuth belum bisa dipakai.

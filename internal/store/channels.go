@@ -17,9 +17,14 @@ type Channel struct {
 	AvatarURL string     `json:"avatar_url"`
 	Status    string     `json:"status"`
 	ExpiresAt *time.Time `json:"token_expires_at"`
+	Scopes    string     `json:"-"`
+	// Balasan otomatis: kapan komentar terakhir diperiksa dan masalahnya bila ada.
+	ReplyCheckedAt *time.Time `json:"reply_checked_at"`
+	ReplyError     string     `json:"reply_error"`
+	Replies        string     `json:"replies,omitempty" db:"-"` // "ready" | "needs_permission"; diisi lapisan API
 }
 
-const channelCols = `id, provider, name, username, avatar_url, status, token_expires_at`
+const channelCols = `id, provider, name, username, avatar_url, status, token_expires_at, scopes, reply_checked_at, reply_error`
 
 func (s *Store) ListChannels(ctx context.Context, userID string) ([]Channel, error) {
 	rows, _ := s.db.Query(ctx, `SELECT `+channelCols+` FROM channels
@@ -45,14 +50,15 @@ func (s *Store) UpsertChannels(ctx context.Context, userID, providerID string, t
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		for _, a := range accounts {
 			if _, err := tx.Exec(ctx, `INSERT INTO channels
-				(user_id, provider, external_id, name, username, avatar_url, access_token, refresh_token, token_expires_at)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+				(user_id, provider, external_id, name, username, avatar_url, access_token, refresh_token, token_expires_at, scopes)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 				ON CONFLICT (user_id, provider, external_id) DO UPDATE SET
 				name = excluded.name, username = excluded.username, avatar_url = excluded.avatar_url,
 				access_token = excluded.access_token, refresh_token = excluded.refresh_token,
-				token_expires_at = excluded.token_expires_at, token_updated_at = now(), status = 'active'`,
+				token_expires_at = excluded.token_expires_at, token_updated_at = now(), status = 'active',
+				scopes = excluded.scopes, reply_error = ''`,
 				userID, providerID, a.ExternalID, a.Name, a.Username, a.AvatarURL,
-				s.box.Seal(t.Access), s.box.Seal(t.Refresh), nullTime(t.ExpiresAt)); err != nil {
+				s.box.Seal(t.Access), s.box.Seal(t.Refresh), nullTime(t.ExpiresAt), t.Scopes); err != nil {
 				return err
 			}
 		}

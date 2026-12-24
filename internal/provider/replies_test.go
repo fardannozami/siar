@@ -1,0 +1,75 @@
+package provider
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestInstagramReplies(t *testing.T) {
+	var sent []string
+	base := server(t, func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		b, _ := json.Marshal(body)
+		if r.Method == http.MethodPost {
+			if r.Header.Get("Authorization") != "Bearer tok" {
+				t.Errorf("tanpa token: %s", r.URL.Path)
+			}
+			sent = append(sent, r.URL.Path+" "+string(b))
+		}
+		switch {
+		case r.URL.Path == "/v27.0/me/media":
+			fmt.Fprint(w, `{"data":[{"id":"m1","caption":"Halo","media_type":"IMAGE","media_url":"https://x/a.jpg","comments_count":2,"timestamp":"2026-12-24T10:00:00+0000"},{"id":"m2","media_type":"VIDEO","media_url":"https://x/b.mp4"}]}`)
+		case r.URL.Path == "/v27.0/m1/comments" && r.URL.Query().Get("after") == "":
+			fmt.Fprint(w, `{"data":[{"id":"c2","text":"baru","username":"budi","timestamp":"2026-12-24T12:00:00+0000"}],"paging":{"cursors":{"after":"X"},"next":"https://x"}}`)
+		case r.URL.Path == "/v27.0/m1/comments":
+			fmt.Fprint(w, `{"data":[{"id":"c1","text":"lama","from":{"id":"9","username":"sari"},"timestamp":"2026-12-24T09:00:00+0000"}],"paging":{"cursors":{"after":"Y"},"next":"https://x"}}`)
+		case r.URL.Path == "/v27.0/c9/replies":
+			w.WriteHeader(400)
+			fmt.Fprint(w, `{"error":{"message":"limit","code":4}}`)
+		default:
+			fmt.Fprint(w, `{"id":"ok"}`)
+		}
+	})
+	p := NewInstagram("i", "s", "r", "v27.0")
+	p.Graph = base
+	tok := Token{Access: "tok"}
+	ms, err := p.RecentMedia(t.Context(), tok)
+	if err != nil || len(ms) != 2 || ms[0].Thumbnail == "" || ms[1].Thumbnail != "" || ms[0].Comments != 2 {
+		t.Fatalf("%+v %v", ms, err)
+	}
+	cs, err := p.Comments(t.Context(), tok, "m1", time.Date(2026, 12, 24, 11, 0, 0, 0, time.UTC))
+	if err != nil || len(cs) != 2 || cs[1].Username != "sari" || cs[0].CreatedAt.Hour() != 12 {
+		t.Fatalf("%+v %v", cs, err)
+	}
+	if err := p.ReplyComment(t.Context(), tok, "c2", "cek DM"); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.DirectMessage(t.Context(), tok, "acc", "c2", "ini linknya"); err != nil {
+		t.Fatal(err)
+	}
+	want := `/v27.0/c2/replies {"message":"cek DM"} /v27.0/acc/messages {"message":{"text":"ini linknya"},"recipient":{"comment_id":"c2"}}`
+	if got := strings.Join(sent, " "); got != want {
+		t.Fatalf("\n%s\n%s", got, want)
+	}
+	err = p.ReplyComment(t.Context(), tok, "c9", "x")
+	if !Undelivered(err) || KindOf(err) != Transient {
+		t.Fatalf("batas panggilan harus bisa diulang: %v", err)
+	}
+	if !strings.Contains(p.ReplyAuthURL("s"), "manage_messages") || strings.Contains(p.AuthURL("s"), "manage_messages") {
+		t.Fatal("izin pesan hanya diminta untuk balasan otomatis")
+	}
+	for in, want := range map[string]bool{
+		`"instagram_business_basic,instagram_business_manage_comments,instagram_business_manage_messages"`: true,
+		`["instagram_business_manage_messages","instagram_business_manage_comments"]`:                      true,
+		`"instagram_business_basic"`: false, `null`: false,
+	} {
+		if got := p.CanReply(metaToken{Permissions: json.RawMessage(in)}.scopes()); got != want {
+			t.Errorf("%s: %v", in, got)
+		}
+	}
+}

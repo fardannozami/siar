@@ -32,10 +32,14 @@ func (*Instagram) ID() string                   { return "instagram" }
 func (*Instagram) Name() string                 { return "Instagram" }
 func (*Instagram) RefreshBefore() time.Duration { return 30 * 24 * time.Hour }
 
-func (p *Instagram) AuthURL(state string) string {
+const instagramScopes = "instagram_business_basic,instagram_business_content_publish"
+
+func (p *Instagram) AuthURL(state string) string { return p.authURL(state, instagramScopes) }
+
+func (p *Instagram) authURL(state string, scopes ...string) string {
 	return p.AuthBase + "/oauth/authorize?" + url.Values{
 		"client_id": {p.ClientID}, "redirect_uri": {p.Redirect}, "response_type": {"code"},
-		"scope": {"instagram_business_basic,instagram_business_content_publish"}, "state": {state},
+		"scope": {strings.Join(scopes, ",")}, "state": {state},
 	}.Encode()
 }
 
@@ -66,7 +70,7 @@ func (p *Instagram) Exchange(ctx context.Context, code string) (Token, error) {
 	if err := metaGet(ctx, p.Graph+"/access_token", t.Access, url.Values{"grant_type": {"ig_exchange_token"}, "client_secret": {p.Secret}}, &long); err != nil {
 		return Token{}, err
 	}
-	return Token{Access: long.Access, ExpiresAt: expiry(long.Expires), Subject: t.UserID.String()}, nil
+	return Token{Access: long.Access, ExpiresAt: expiry(long.Expires), Subject: t.UserID.String(), Scopes: t.scopes()}, nil
 }
 
 func (p *Instagram) Refresh(ctx context.Context, t Token) (Token, error) {

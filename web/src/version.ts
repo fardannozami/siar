@@ -11,7 +11,7 @@ export function followUpdates(router: Router) {
     const latest = html.match(/\/assets\/index-[\w-]+\.js/)?.[0]
     stale = !!latest && !document.querySelector(`script[src="${latest}"]`)
   }
-  const writing = () => /^\/compose$|\/edit$/.test(router.currentRoute.value.path)
+  const writing = () => /^\/compose$|\/edit$|^\/replies\/./.test(router.currentRoute.value.path)
 
   document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState !== 'visible') return

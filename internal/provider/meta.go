@@ -161,6 +161,18 @@ type metaToken struct {
 	Access  string      `json:"access_token"`
 	UserID  json.Number `json:"user_id"` // bisa melebihi presisi float64
 	Expires int64       `json:"expires_in"`
+	// Dokumentasi menyebut daftar, contohnya string dipisah koma; terima keduanya.
+	Permissions json.RawMessage `json:"permissions"`
+}
+
+func (t metaToken) scopes() string {
+	var s string
+	if json.Unmarshal(t.Permissions, &s) == nil {
+		return strings.ReplaceAll(s, " ", "")
+	}
+	var l []string
+	_ = json.Unmarshal(t.Permissions, &l)
+	return strings.Join(l, ",")
 }
 
 func permalink(ctx context.Context, endpoint, token string) string {

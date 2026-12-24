@@ -9,7 +9,17 @@ export interface Provider { id: ProviderID; name: string; configured: boolean }
 export interface Channel {
   id: string; provider: ProviderID; name: string; username: string; avatar_url: string
   status: 'active' | 'needs_reconnect'; token_expires_at: string | null
+  replies?: 'ready' | 'needs_permission'; reply_checked_at: string | null; reply_error: string
 }
+export interface AutoReply {
+  id: string; channel_id: string; match: 'word' | 'exact' | 'any'; keywords: string[]; media_id: string; media_label: string
+  comment_replies: string[]; dm_text: string; enabled: boolean
+}
+export interface ReplyLog {
+  id: string; channel_id: string; author: string; comment: string; status: 'sending' | 'retry' | 'sent' | 'failed' | 'uncertain'
+  replied: boolean; dm_sent: boolean; error: string; created_at: string
+}
+export interface PlatformPost { id: string; caption: string; thumbnail: string; url: string; comments: number; created_at: string }
 export interface Media {
   id: string; filename: string; mime: string; size: number; width: number; height: number; duration_ms: number
 }

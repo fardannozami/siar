@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import Avatar from '../components/Avatar.vue'
 import Icon from '../components/Icon.vue'
 import PlatformBadge from '../components/PlatformBadge.vue'
@@ -9,6 +9,7 @@ import { api, message, type Channel, type Provider } from '../api'
 import { ask } from '../confirm'
 
 const route = useRoute()
+const router = useRouter()
 const providers = ref<Provider[]>([])
 const channels = ref<Channel[]>([])
 const error = ref((route.query.error as string) ?? '')
@@ -18,7 +19,13 @@ async function load() {
   try { [providers.value, channels.value] = await Promise.all([api<Provider[]>('GET', '/providers'), api<Channel[]>('GET', '/channels')]) }
   catch (e) { error.value = message(e) } finally { loading.value = false }
 }
-onMounted(load)
+onMounted(() => {
+  // Izin balasan otomatis diminta dari halaman lain; kembalikan pengguna ke sana.
+  const from = sessionStorage.getItem('oauth-from')
+  sessionStorage.removeItem('oauth-from')
+  if (from && route.query.connected) router.replace(from)
+  else load()
+})
 
 async function disconnect(c: Channel) {
   if (!(await ask({ title: `Putuskan ${c.name}?`, text: 'Post terjadwal ke kanal ini tidak akan terbit.', action: 'Putuskan', danger: true }))) return
@@ -29,7 +36,7 @@ const linked = (p: Provider) => channels.value.some((c) => c.provider === p.id)
 const fresh = computed(() => ready.value.filter((p) => !linked(p)))
 const more = computed(() => ready.value.filter(linked)) // satu platform boleh punya beberapa akun
 const inactive = computed(() => providers.value.filter((p) => !p.configured))
-const connectURL = (id: string) => `/api/oauth/${id}/start`
+const connectURL = (id: string, c?: Channel) => `/api/oauth/${id}/start${c?.replies === 'ready' ? '?replies=1' : ''}`
 </script>
 
 <template>
@@ -45,7 +52,7 @@ const connectURL = (id: string) => `/api/oauth/${id}/start`
             <div class="who"><p>{{ c.name }}</p>
               <p v-if="c.status === 'needs_reconnect'" class="error small">Izin berakhir. Hubungkan ulang agar post bisa terbit.</p>
               <p v-else-if="c.username" class="muted small">@{{ c.username }}</p></div>
-            <a v-if="c.status === 'needs_reconnect'" class="btn pill" :href="connectURL(c.provider)">Hubungkan ulang</a>
+            <a v-if="c.status === 'needs_reconnect'" class="btn pill" :href="connectURL(c.provider, c)">Hubungkan ulang</a>
             <button class="btn pill danger" :aria-label="`Putuskan ${c.name}`" @click="disconnect(c)">Putuskan</button>
           </div>
         </div>

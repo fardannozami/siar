@@ -43,7 +43,11 @@ func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request, u store.User
 	if err := s.Store.CreateOAuthState(r.Context(), state, u.ID, p.ID()); err != nil {
 		return err
 	}
-	http.Redirect(w, r, p.AuthURL(state), http.StatusFound)
+	to := p.AuthURL(state)
+	if rep, ok := p.(provider.Replier); ok && r.URL.Query().Has("replies") {
+		to = rep.ReplyAuthURL(state)
+	}
+	http.Redirect(w, r, to, http.StatusFound)
 	return nil
 }
 
@@ -99,6 +103,14 @@ func (s *Server) connect(r *http.Request) error {
 
 func (s *Server) listChannels(w http.ResponseWriter, r *http.Request, u store.User) error {
 	cs, err := s.Store.ListChannels(r.Context(), u.ID)
+	for i := range cs {
+		if _, rep, ok := s.replier(cs[i].Provider); ok {
+			cs[i].Replies = "needs_permission"
+			if rep.CanReply(cs[i].Scopes) {
+				cs[i].Replies = "ready"
+			}
+		}
+	}
 	return list(w, cs, err)
 }
 

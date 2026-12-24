@@ -28,6 +28,8 @@ type Worker struct {
 	Providers *provider.Registry
 	Slots     int
 	Interval  time.Duration
+	// ReplyInterval adalah jeda pemeriksaan komentar; nol mematikannya.
+	ReplyInterval time.Duration
 }
 
 // Run berjalan sampai ctx dibatalkan, lalu memberi waktu pekerjaan aktif untuk selesai.
@@ -39,6 +41,7 @@ func (w *Worker) Run(ctx context.Context) {
 	tick := time.NewTicker(w.Interval)
 	defer tick.Stop()
 	wg.Go(func() { w.maintain(ctx) })
+	wg.Go(func() { w.replies(ctx) })
 
 	for {
 		if free := w.Slots - len(slots); free > 0 {

@@ -17,6 +17,7 @@ type Token struct {
 	Refresh   string
 	ExpiresAt time.Time // nol = tidak diketahui
 	Subject   string    // ID akun bila ikut dikembalikan saat penukaran token
+	Scopes    string    // izin yang diberikan, dipisah koma; hanya dari Exchange
 }
 
 type Account struct{ ExternalID, Name, Username, AvatarURL string }

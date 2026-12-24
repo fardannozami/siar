@@ -14,7 +14,7 @@ watch(() => session.user, (u) => { if (!u && session.loaded) router.push('/login
 watch(() => route.path, () => { panel.value?.scrollTo(0, 0); window.scrollTo(0, 0) }, { flush: 'post' })
 
 const writing = computed(() => route.path === '/compose' || route.path.endsWith('/edit'))
-const inner = computed(() => writing.value || route.path.startsWith('/posts/'))
+const inner = computed(() => writing.value || /^\/(posts|replies)\/./.test(route.path))
 const back = () => (window.history.state?.back ? router.back() : router.push('/'))
 const initial = computed(() => session.user?.name.trim().charAt(0).toUpperCase())
 
@@ -34,6 +34,7 @@ async function logout() {
     </header>
     <div id="akun" ref="menu" popover class="overlay">
       <p>{{ session.user.name }}<br /><span class="muted">{{ session.user.email }}</span></p>
+      <RouterLink to="/replies" class="btn" @click="menu?.hidePopover()"><Icon name="reply" />Balas otomatis</RouterLink>
       <RouterLink to="/assistant" class="btn" @click="menu?.hidePopover()"><Icon name="assistant" />Asisten AI</RouterLink>
       <button class="btn" @click="logout">Keluar</button>
     </div>
@@ -44,6 +45,7 @@ async function logout() {
       <RouterLink to="/" class="item"><Icon name="calendar" />Jadwal</RouterLink>
       <RouterLink to="/queue" class="item"><Icon name="queue" />Antrean</RouterLink>
       <RouterLink to="/channels" class="item"><Icon name="channels" />Kanal</RouterLink>
+      <RouterLink to="/replies" class="item wide"><Icon name="reply" />Balas otomatis</RouterLink>
       <RouterLink to="/assistant" class="item wide"><Icon name="assistant" />Asisten AI</RouterLink>
       <div class="me wide"><span>{{ session.user.name }}</span><button class="btn pill" @click="logout">Keluar</button></div>
     </nav>

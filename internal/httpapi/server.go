@@ -72,6 +72,14 @@ func (s *Server) Handler() http.Handler {
 	auth("DELETE /api/channels/{id}", s.deleteChannel)
 	auth("GET /api/channels/{id}/creator-info", s.creatorInfo)
 
+	auth("GET /api/channels/{id}/media", s.channelMedia)
+
+	auth("GET /api/auto-replies", s.listReplies)
+	auth("GET /api/auto-replies/log", s.replyLog)
+	auth("POST /api/auto-replies", s.saveReply)
+	auth("PUT /api/auto-replies/{id}", s.saveReply)
+	auth("DELETE /api/auto-replies/{id}", s.deleteReply)
+
 	auth("GET /api/media", s.listMedia)
 	auth("POST /api/media", s.uploadMedia)
 	auth("GET /api/media/{id}/file", s.mediaFile)
