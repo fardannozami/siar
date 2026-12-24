@@ -68,6 +68,7 @@ func (s *Server) Handler() http.Handler {
 	auth("GET /api/account", s.account)
 	auth("POST /api/account/password", s.changePassword)
 	auth("POST /api/account/logout-others", s.logoutOthers)
+	auth("POST /api/account/delete", s.deleteAccount)
 
 	auth("GET /api/providers", s.listProviders)
 	auth("GET /api/oauth/{provider}/start", s.oauthStart)

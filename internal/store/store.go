@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -173,6 +174,39 @@ func (s *Store) ChangePassword(ctx context.Context, userID, old, hash, token str
 		_, err = tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2`, userID, secret.Hash(token))
 		return err
 	})
+}
+
+// OnlyUser melaporkan apakah userID satu-satunya pengguna di server.
+func (s *Store) OnlyUser(ctx context.Context, userID string) (only bool, err error) {
+	err = s.db.QueryRow(ctx, `SELECT NOT EXISTS (SELECT 1 FROM users WHERE id <> $1)`, userID).Scan(&only)
+	return
+}
+
+// DeleteUser menghapus pengguna beserta semua datanya dan mengembalikan berkas
+// media yang harus dihapus dari disk. Ditolak bila ada post yang sedang diterbitkan.
+func (s *Store) DeleteUser(ctx context.Context, userID string) (files []string, err error) {
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		// Kunci semua target supaya worker tidak mulai menerbitkannya di tengah penghapusan.
+		rows, _ := tx.Query(ctx, `SELECT t.status FROM post_targets t JOIN posts p ON p.id = t.post_id WHERE p.user_id = $1 FOR UPDATE OF t`, userID)
+		statuses, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return err
+		}
+		if slices.Contains(statuses, "publishing") {
+			return ErrLocked
+		}
+		// Post lebih dulu: media yang masih dipakai post tidak bisa dihapus.
+		if _, err := tx.Exec(ctx, `DELETE FROM posts WHERE user_id = $1`, userID); err != nil {
+			return err
+		}
+		rows, _ = tx.Query(ctx, `DELETE FROM media WHERE user_id = $1 RETURNING path`, userID)
+		if files, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `DELETE FROM users WHERE id = $1`, userID)
+		return affected(tag, err, ErrNotFound)
+	})
+	return files, translate(err)
 }
 
 func (s *Store) CreateOAuthState(ctx context.Context, state, userID, provider string) error {

@@ -13,10 +13,18 @@ const busy = ref(false)
 const error = ref('')
 const saved = ref(false)
 const devicesError = ref('')
+const onlyUser = ref(false)
+const password = ref('')
+const deleting = ref(false)
+const deleteError = ref('')
 
 async function load() {
   loadError.value = ''
-  try { others.value = (await api<{ other_sessions: number }>('GET', '/account')).other_sessions } catch (e) { loadError.value = message(e) }
+  try {
+    const a = await api<{ other_sessions: number; only_user: boolean }>('GET', '/account')
+    others.value = a.other_sessions
+    onlyUser.value = a.only_user
+  } catch (e) { loadError.value = message(e) }
 }
 onMounted(load)
 
@@ -31,6 +39,14 @@ async function logoutOthers() {
   if (!(await ask({ title: 'Keluarkan perangkat lain?', text: 'Perangkat itu harus masuk lagi dengan kata sandi. Perangkat ini tetap masuk.', action: 'Keluarkan', danger: true }))) return
   devicesError.value = ''
   try { await api('POST', '/account/logout-others'); await load() } catch (e) { devicesError.value = message(e) }
+}
+async function remove() {
+  const open = onlyUser.value ? ' Anda satu-satunya pengguna, jadi setelah ini siapa pun yang membuka alamat Siar bisa mendaftar sebagai pemilik.' : ''
+  if (!(await ask({ title: 'Hapus akun ini?', text: `Semua data dan post terjadwal dihapus permanen.${open}`, action: 'Hapus akun', danger: true }))) return
+  deleting.value = true
+  deleteError.value = ''
+  try { await api('POST', '/account/delete', { password: password.value }); session.user = null }
+  catch (e) { deleteError.value = message(e) } finally { deleting.value = false }
 }
 </script>
 
@@ -60,6 +76,16 @@ async function logoutOthers() {
       </div>
       <p v-if="devicesError" class="error after" role="alert">{{ devicesError }}</p>
       <p class="muted small after">Token asisten AI tidak ikut dicabut. Kelola di <RouterLink to="/assistant">Asisten AI</RouterLink>.</p>
+    </section>
+
+    <section>
+      <h2>Hapus akun</h2>
+      <form class="card pad stack" @submit.prevent="remove">
+        <p class="muted">Kanal, post, media, aturan balasan, dan pengaturan AI ikut terhapus dan tidak bisa dikembalikan. Post yang sudah terbit tetap ada di platformnya.</p>
+        <label class="field">Kata sandi<input v-model="password" class="input" type="password" required autocomplete="current-password" /></label>
+        <p v-if="deleteError" class="error" role="alert">{{ deleteError }}</p>
+        <button class="btn danger" :disabled="deleting">Hapus akun</button>
+      </form>
     </section>
   </div>
 </template>

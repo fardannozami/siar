@@ -130,8 +130,9 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
 </body>
 </html>
 {{define "hapus"}}
-<p><strong>Hapus semua data.</strong> Kirim email ke <a href="mailto:{{.Email}}?subject=Hapus%20data%20Siar">{{.Email}}</a> dengan subjek "Hapus data Siar", dari alamat email akun Siar Anda. Akun beserta kanal, token, post, media, aturan, riwayat balasan, dan pengaturan AI akan dihapus, lalu Anda diberi tahu lewat email.</p>
-<p><strong>Hapus sendiri di Siar:</strong></p>
+<p><strong>Hapus semua data.</strong> Masuk ke Siar, buka halaman Akun, lalu pilih <strong>Hapus akun</strong>. Akun beserta kanal, token, post, media, aturan, riwayat balasan, dan pengaturan AI langsung dihapus permanen.</p>
+<p><strong>Tidak bisa masuk?</strong> Kirim email ke <a href="mailto:{{.Email}}?subject=Hapus%20data%20Siar">{{.Email}}</a> dengan subjek "Hapus data Siar", dari alamat email akun Siar Anda. Akun dan semua datanya akan dihapus, lalu Anda diberi tahu lewat email.</p>
+<p><strong>Hapus sebagian data di Siar:</strong></p>
 <ul>
   <li>Putuskan akun media sosial di halaman Kanal. Token aksesnya langsung dihapus. Riwayat post tetap ada sampai Anda menghapusnya atau memintanya dihapus.</li>
   <li>Hapus post, media, aturan balasan, kunci API, dan token asisten di halamannya masing-masing.</li>
@@ -141,8 +142,9 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
 <p>Post dan balasan yang sudah terbit harus dihapus di platformnya.</p>
 {{end}}
 {{define "delete"}}
-<p><strong>Delete everything.</strong> Email <a href="mailto:{{.Email}}?subject=Delete%20Siar%20data">{{.Email}}</a> with the subject "Delete Siar data", from your Siar account's email address. The account and its channels, tokens, posts, media, rules, reply history and AI settings will be deleted, and you will be notified by email.</p>
-<p><strong>Delete it yourself in Siar:</strong></p>
+<p><strong>Delete everything.</strong> Sign in to Siar, open the Akun (Account) page and choose <strong>Hapus akun</strong> (Delete account). The account and its channels, tokens, posts, media, rules, reply history and AI settings are deleted permanently right away.</p>
+<p><strong>Cannot sign in?</strong> Email <a href="mailto:{{.Email}}?subject=Delete%20Siar%20data">{{.Email}}</a> with the subject "Delete Siar data", from your Siar account's email address. The account and all its data will be deleted, and you will be notified by email.</p>
+<p><strong>Delete some of your data in Siar:</strong></p>
 <ul>
   <li>Disconnect a social account on the Kanal (Channels) page. Its access tokens are deleted immediately. Post history remains until you delete it or ask for its deletion.</li>
   <li>Delete posts, media, reply rules, API keys and assistant tokens on their own pages.</li>

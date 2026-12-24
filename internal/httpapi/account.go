@@ -1,6 +1,9 @@
 package httpapi
 
 import (
+	"errors"
+	"io/fs"
+	"log/slog"
 	"net/http"
 
 	"golang.org/x/crypto/bcrypt"
@@ -13,7 +16,11 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request, u store.User) e
 	if err != nil {
 		return err
 	}
-	return reply(w, http.StatusOK, map[string]int{"other_sessions": n})
+	only, err := s.Store.OnlyUser(r.Context(), u.ID)
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{"other_sessions": n, "only_user": only})
 }
 
 // changePassword mengganti kata sandi dan mengeluarkan semua perangkat lain.
@@ -49,6 +56,37 @@ func (s *Server) logoutOthers(w http.ResponseWriter, r *http.Request, u store.Us
 	if err := s.Store.DeleteOtherSessions(r.Context(), u.ID, sessionToken(r)); err != nil {
 		return err
 	}
+	return reply(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// deleteAccount menghapus akun dan semua datanya, termasuk berkas media di disk.
+func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request, u store.User) error {
+	var in struct{ Password string }
+	if err := read(w, r, &in); err != nil {
+		return err
+	}
+	if !s.logins.allow(map[string]int{"pw:" + u.ID: 10}) {
+		return fail(http.StatusTooManyRequests, "terlalu banyak percobaan; coba lagi dalam 15 menit")
+	}
+	_, hash, err := s.Store.UserByEmail(r.Context(), u.Email)
+	if err != nil {
+		return err
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil {
+		return fail(http.StatusUnprocessableEntity, "kata sandi salah")
+	}
+	files, err := s.Store.DeleteUser(r.Context(), u.ID)
+	if errors.Is(err, store.ErrLocked) {
+		return fail(http.StatusConflict, "ada post yang sedang diterbitkan; tunggu sampai selesai lalu coba lagi")
+	} else if err != nil {
+		return err
+	}
+	for _, f := range files {
+		if err := s.Library.Remove(f); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			slog.Error("berkas media akun yang dihapus masih tertinggal", "file", f, "err", err)
+		}
+	}
+	s.setCookie(w, "", -1)
 	return reply(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
