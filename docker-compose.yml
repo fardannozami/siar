@@ -19,7 +19,9 @@ services:
     environment:
       DATABASE_URL: postgres://siar:siar@db:5432/siar?sslmode=disable
       DATA_DIR: /data
-    ports: ["8080:8080"]
+      ADDR: ":8080" # di dalam kontainer; yang dibuka ke luar diatur di ports
+      TRUSTED_PROXIES: 127.0.0.0/8,172.16.0.0/12 # koneksi dari host terlihat datang dari jaringan Docker
+    ports: ["127.0.0.1:8080:8080"]
     volumes: [data:/data]
     stop_grace_period: 45s
     depends_on:

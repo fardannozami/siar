@@ -42,7 +42,7 @@ func (c Config) Secure() bool { return strings.HasPrefix(c.PublicURL, "https://"
 func Load() (Config, error) {
 	_ = godotenv.Load() // .env opsional
 	c := Config{
-		Addr:              env("ADDR", ":8080"),
+		Addr:              env("ADDR", "127.0.0.1:8080"),
 		PublicURL:         strings.TrimRight(env("PUBLIC_URL", "http://localhost:8080"), "/"),
 		DatabaseURL:       os.Getenv("DATABASE_URL"),
 		AppKey:            os.Getenv("APP_KEY"),
