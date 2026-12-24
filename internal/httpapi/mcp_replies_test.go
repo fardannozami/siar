@@ -18,6 +18,13 @@ import (
 // tanpaIzin meniru akun yang belum memberi izin komentar.
 type tanpaIzin struct{ *inbox }
 
+// tersembunyi meniru Meta yang menghitung komentar tanpa membagikan isinya.
+type tersembunyi struct{ *inbox }
+
+func (tersembunyi) Comments(context.Context, provider.Token, string, time.Time) ([]provider.Comment, error) {
+	return nil, nil
+}
+
 func (tanpaIzin) CanReply(string) bool { return false }
 
 func TestMCPComments(t *testing.T) {
@@ -63,6 +70,7 @@ func TestMCPComments(t *testing.T) {
 	e.use(other, "list_comments", map[string]any{"channel_id": ch.ID, "media_id": "m1"}, "tidak ditemukan", nil)
 	e.use(other, "reply_comment", args("c1", "comment_reply", "hai"), "tidak ditemukan", nil)
 
+	var hidden struct{ Note string }
 	type result struct {
 		Status, Error string
 		Replied       bool
@@ -128,6 +136,11 @@ func TestMCPComments(t *testing.T) {
 		t.Fatalf("belum dibalas: %v", got)
 	}
 
+	*e.reg = *provider.NewRegistry(tersembunyi{in})
+	e.use(cs, "list_comments", map[string]any{"channel_id": ch.ID, "media_id": "m1"}, "", &hidden)
+	if hidden.Note == "" {
+		t.Fatal("komentar tersembunyi tidak dijelaskan")
+	}
 	*e.reg = *provider.NewRegistry(tanpaIzin{in})
 	e.use(cs, "list_comments", map[string]any{"channel_id": ch.ID, "media_id": "m1"}, "/replies", nil)
 	e.use(cs, "reply_comment", args("c1", "comment_reply", "x"), "belum memberi izin", nil)

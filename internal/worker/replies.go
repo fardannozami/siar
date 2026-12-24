@@ -131,8 +131,7 @@ func (w *Worker) checkComments(ctx context.Context, c store.ReplyChannel, st rep
 			continue
 		}
 		if len(comments) == 0 && m.Comments > 0 {
-			st.notes[c.ID] = fmt.Sprintf("Instagram melaporkan %d komentar di sebuah post, tetapi tidak membagikan isinya. "+
-				"Selama aplikasi Meta belum disetujui, komentar dari akun yang bukan penguji mungkin tidak terlihat.", m.Comments)
+			st.notes[c.ID] = HiddenNote(m.Comments)
 		}
 		if len(comments) > 0 {
 			readable = true
@@ -173,6 +172,12 @@ func (w *Worker) checkComments(ctx context.Context, c store.ReplyChannel, st rep
 		delete(st.notes, c.ID)
 	}
 	return failed
+}
+
+// HiddenNote menjelaskan komentar yang dihitung Instagram tetapi tidak dibagikan ke aplikasi.
+func HiddenNote(n int) string {
+	return fmt.Sprintf("Instagram melaporkan %d komentar di sebuah post, tetapi tidak membagikan isinya. "+
+		"Selama aplikasi Meta belum disetujui, komentar dari akun yang bukan penguji mungkin tidak terlihat.", n)
 }
 
 // SendReply mengirim balasan komentar lalu DM dan mencatat hasilnya. Yang sudah

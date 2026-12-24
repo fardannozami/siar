@@ -28,6 +28,10 @@ func TestInstagramReplies(t *testing.T) {
 			fmt.Fprint(w, `{"data":[{"id":"c2","text":"baru","username":"budi","timestamp":"2026-12-24T12:00:00+0000"}],"paging":{"cursors":{"after":"X"},"next":"https://x"}}`)
 		case r.URL.Path == "/v27.0/m1/comments":
 			fmt.Fprint(w, `{"data":[{"id":"c1","text":"lama","from":{"id":"9","username":"sari"},"timestamp":"2026-12-24T09:00:00+0000"}],"paging":{"cursors":{"after":"Y"},"next":"https://x"}}`)
+		case r.URL.Path == "/v27.0/saring/comments" && r.URL.Query().Get("after") == "":
+			fmt.Fprint(w, `{"data":[],"paging":{"cursors":{"after":"X"},"next":"https://x"}}`)
+		case r.URL.Path == "/v27.0/saring/comments":
+			fmt.Fprint(w, `{"data":[{"id":"c5","text":"terlihat","username":"penguji","timestamp":"2026-12-24T12:00:00+0000"}]}`)
 		case r.URL.Path == "/v27.0/c9/replies":
 			w.WriteHeader(400)
 			fmt.Fprint(w, `{"error":{"message":"limit","code":4}}`)
@@ -45,6 +49,9 @@ func TestInstagramReplies(t *testing.T) {
 	cs, err := p.Comments(t.Context(), tok, "m1", time.Date(2026, 12, 24, 11, 0, 0, 0, time.UTC))
 	if err != nil || len(cs) != 2 || cs[1].Username != "sari" || cs[0].CreatedAt.Hour() != 12 {
 		t.Fatalf("%+v %v", cs, err)
+	}
+	if cs, err := p.Comments(t.Context(), tok, "saring", time.Time{}); err != nil || len(cs) != 1 {
+		t.Fatalf("halaman kosong menghentikan pembacaan: %+v %v", cs, err)
 	}
 	if err := p.ReplyComment(t.Context(), tok, "c2", "cek DM"); err != nil {
 		t.Fatal(err)

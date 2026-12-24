@@ -109,6 +109,7 @@ func (p *Instagram) RecentMedia(ctx context.Context, t Token) ([]MediaItem, erro
 func (p *Instagram) Comments(ctx context.Context, t Token, mediaID string, since time.Time) ([]Comment, error) {
 	var out []Comment
 	q := url.Values{"fields": {"id,text,username,from,timestamp"}, "limit": {"50"}}
+	empty := 0
 	for range 10 { // terbaru dulu, 50 per halaman
 		var v struct {
 			Data []struct {
@@ -137,7 +138,14 @@ func (p *Instagram) Comments(ctx context.Context, t Token, mediaID string, since
 			}
 			out = append(out, Comment{c.ID, c.Text, c.Username, c.From.ID, c.Timestamp.Time})
 		}
-		if n := len(v.Data); n == 0 || v.Data[n-1].Timestamp.Before(since) || v.Paging.Next == "" || v.Paging.Cursors.After == "" {
+		// Meta menyaring komentar yang tidak boleh dilihat aplikasi, jadi halaman
+		// kosong belum tentu yang terakhir.
+		if len(v.Data) == 0 {
+			empty++
+		} else {
+			empty = 0
+		}
+		if n := len(v.Data); empty == 3 || n > 0 && v.Data[n-1].Timestamp.Before(since) || v.Paging.Next == "" || v.Paging.Cursors.After == "" {
 			break
 		}
 		q.Set("after", v.Paging.Cursors.After)

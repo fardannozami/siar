@@ -91,6 +91,7 @@ type (
 	commentsOut struct {
 		Comments  []commentView `json:"comments"`
 		Truncated bool          `json:"truncated" jsonschema:"true bila masih ada komentar lain yang lebih lama"`
+		Note      string        `json:"note,omitempty" jsonschema:"sampaikan ke pengguna; komentar ada tetapi tidak bisa dibaca"`
 	}
 	replyOut struct {
 		Status  string `json:"status" jsonschema:"sent, failed (yang belum terkirim boleh dicoba lagi), atau uncertain (mungkin sudah terkirim; pengguna harus mengecek di Instagram)"`
@@ -126,9 +127,18 @@ func (s *Server) replyTools(srv *mcp.Server, u store.User) {
 		})
 	tool(srv, "list_comments", "Baca komentar di satu post Instagram, terbaru dulu, beserta status balasannya di Siar.", fetch,
 		func(ctx context.Context, in commentsIn) (out commentsOut, err error) {
-			c, _, token, comments, err := s.comments(ctx, u, in.ChannelID, in.MediaID)
+			c, rep, token, comments, err := s.comments(ctx, u, in.ChannelID, in.MediaID)
 			if err != nil {
 				return out, err
+			}
+			if len(comments) == 0 { // kosong bisa berarti disembunyikan Meta, bukan tidak ada
+				ms, err := rep.RecentMedia(ctx, token)
+				if err != nil {
+					return out, err
+				}
+				if i := slices.IndexFunc(ms, func(m provider.MediaItem) bool { return m.ID == in.MediaID }); i >= 0 && ms[i].Comments > 0 {
+					out.Note = worker.HiddenNote(ms[i].Comments)
+				}
 			}
 			ids := make([]string, len(comments))
 			for i, cm := range comments {
