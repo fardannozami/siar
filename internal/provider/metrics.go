@@ -30,9 +30,12 @@ type Analyst interface {
 	// RecentMetrics mengembalikan paling banyak 50 post, terbaru dulu.
 	RecentMetrics(ctx context.Context, t Token) ([]PostMetrics, error)
 	PostMetrics(ctx context.Context, t Token, mediaID string) (PostMetrics, error)
+	// AccountMetrics mengembalikan ErrNoPeriod bila platform tidak punya data per rentang waktu.
 	AccountMetrics(ctx context.Context, t Token, from, to time.Time) (Metrics, error)
 	Followers(ctx context.Context, t Token) (int, error)
 }
+
+var ErrNoPeriod = errors.New("platform ini tidak menyediakan metrik akun per rentang waktu")
 
 const instagramMetricScope = "instagram_business_manage_insights"
 

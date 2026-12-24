@@ -3,6 +3,7 @@ package httpapi
 import (
 	"cmp"
 	"context"
+	"errors"
 	"math"
 	"net/http"
 	"slices"
@@ -26,7 +27,7 @@ var postFormats = []string{"reel", "feed", "thread", "video"}
 type (
 	measuredView struct {
 		ID        string             `json:"media_id"`
-		Format    string             `json:"format" jsonschema:"Instagram: reel atau feed (foto dan carousel); Threads: thread; YouTube: video (Shorts tidak dibedakan)"`
+		Format    string             `json:"format" jsonschema:"Instagram: reel atau feed (foto dan carousel); Threads: thread; YouTube (termasuk Shorts) dan TikTok: video"`
 		Caption   string             `json:"caption"`
 		URL       string             `json:"url,omitempty"`
 		CreatedAt string             `json:"created_at"`
@@ -73,6 +74,7 @@ type (
 		Metrics   provider.Metrics `json:"metrics" jsonschema:"di Instagram mencakup semua konten termasuk story dan iklan. profile_views = kunjungan profil (Threads). reach dan accounts_engaged menghitung akun unik dan berupa perkiraan. lost_followers = berhenti mengikuti atau menutup akunnya"`
 		Previous  provider.Metrics `json:"previous" jsonschema:"rentang sepanjang itu tepat sebelumnya"`
 		ChangePct provider.Metrics `json:"change_percent" jsonschema:"perubahan terhadap previous"`
+		Note      string           `json:"note,omitempty"`
 	}
 )
 
@@ -185,7 +187,14 @@ func (s *Server) metricTools(srv *toolbox, u store.User) {
 				return out, err
 			}
 			out.From, out.To = from.Local().Format(time.RFC3339), to.Local().Format(time.RFC3339)
-			if out.Metrics, err = an.AccountMetrics(ctx, token, from, to); err != nil {
+			out.Metrics, err = an.AccountMetrics(ctx, token, from, to)
+			if errors.Is(err, provider.ErrNoPeriod) {
+				out.Metrics, out.Previous, out.ChangePct = provider.Metrics{}, provider.Metrics{}, provider.Metrics{}
+				out.Note = "Platform ini hanya memberi jumlah pengikut saat ini, tanpa angka per rentang waktu. Pakai compare_posts untuk angka tiap post."
+				out.Followers, err = an.Followers(ctx, token)
+				return out, err
+			}
+			if err != nil {
 				return out, err
 			}
 			// Batasnya inklusif, jadi rentang sebelumnya berhenti sedetik lebih awal.

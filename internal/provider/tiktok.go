@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf16"
 )
@@ -49,10 +50,12 @@ func (*TikTok) ID() string                   { return "tiktok" }
 func (*TikTok) Name() string                 { return "TikTok" }
 func (*TikTok) RefreshBefore() time.Duration { return 10 * time.Minute }
 
-func (p *TikTok) AuthURL(state string) string {
+func (p *TikTok) AuthURL(state string) string { return p.authURL(state) }
+
+func (p *TikTok) authURL(state string, extra ...string) string {
 	return p.AuthBase + "/v2/auth/authorize/?" + url.Values{
 		"client_key": {p.ClientKey}, "redirect_uri": {p.Redirect}, "response_type": {"code"},
-		"scope": {"user.info.basic,video.publish"}, "state": {state},
+		"scope": {strings.Join(append([]string{"user.info.basic", "video.publish"}, extra...), ",")}, "state": {state},
 	}.Encode()
 }
 

@@ -122,3 +122,24 @@ func TestMCPMetrics(t *testing.T) {
 	in.denied = true
 	e.use(cs, "compare_posts", map[string]any{"channel_id": ch.ID}, "start?metrics=1&replies=1", nil)
 }
+
+// tanpaRentang meniru platform yang hanya memberi angka saat ini.
+type tanpaRentang struct{ *stats }
+
+func (tanpaRentang) AccountMetrics(context.Context, provider.Token, time.Time, time.Time) (provider.Metrics, error) {
+	return nil, provider.ErrNoPeriod
+}
+
+func TestMCPAccountWithoutPeriod(t *testing.T) {
+	e := newEnv(t)
+	ch := e.connect(e.c)
+	*e.reg = *provider.NewRegistry(tanpaRentang{&stats{}})
+	var out struct {
+		Followers int
+		Note      string
+	}
+	e.use(e.mcp(e.token(e.c).Token), "get_account_metrics", map[string]any{"channel_id": ch.ID}, "", &out)
+	if out.Followers == 0 || out.Note == "" {
+		t.Fatalf("%+v", out)
+	}
+}
