@@ -106,7 +106,7 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.HandleFunc("/", s.spa)
 
-	return securityHeaders(http.NewCrossOriginProtection().Handler(mux))
+	return securityHeaders(bodyDeadline(http.NewCrossOriginProtection().Handler(mux), bodyTimeout, uploadStall))
 }
 
 func securityHeaders(next http.Handler) http.Handler {
