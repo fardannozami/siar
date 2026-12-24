@@ -34,7 +34,7 @@ function step(by: number) {
 
 <style scoped>
 .track { position: relative; display: inline-flex; gap: 4px; max-width: 100%; padding: 4px; border-radius: 99px; background: var(--ink-3); overflow: hidden; }
-@media (prefers-color-scheme: dark) { .track { background: var(--ink-2); } }
+:where([data-theme='dark']) .track { background: var(--ink-2); }
 .thumb { position: absolute; left: 0; top: 4px; bottom: 4px; border-radius: 99px; background: var(--control); box-shadow: var(--shadow-button); }
 .thumb.ready { transition: transform .3s var(--ease), width .3s var(--ease); }
 button { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 11px; border: 0; border-radius: 99px; background: none; color: var(--ink-11); white-space: nowrap; cursor: pointer; transition: color .15s var(--ease); }

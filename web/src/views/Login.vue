@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import ThemeButton from '../components/ThemeButton.vue'
 import { api, message, session, type User } from '../api'
 
 const router = useRouter()
@@ -29,6 +30,7 @@ async function submit() {
 
 <template>
   <main class="login">
+    <ThemeButton class="tema" />
     <form class="stack" @submit.prevent="submit">
       <img src="/icon.svg" alt="" width="40" height="40" />
       <div>
@@ -48,6 +50,8 @@ async function submit() {
 
 <style scoped>
 .login { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
+/* Selektor ganda: mengalahkan position bawaan tombol. */
+.login .tema { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 16px; }
 form { width: min(400px, 100%); padding: 32px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); }
 img { border-radius: 9px; }
 h1 { margin-bottom: 4px; }

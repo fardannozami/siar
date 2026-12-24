@@ -22,5 +22,5 @@ const marks: Record<ProviderID, [string, string, string]> = {
 <style scoped>
 .logo { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 5px; }
 svg { width: 12px; height: 12px; }
-@media (prefers-color-scheme: dark) { .logo { box-shadow: 0 0 0 .5px var(--ink-8); } }
+:where([data-theme='dark']) .logo { box-shadow: 0 0 0 .5px var(--ink-8); }
 </style>

@@ -86,7 +86,6 @@ const setTags = (e: Event) => { s.value.tags = (e.target as HTMLInputElement).va
         <p class="muted small">Setelah terkirim, TikTok bisa butuh beberapa menit sebelum post tampil di profil.</p>
       </template>
     </template>
-    <p v-else class="muted">Kanal ini tidak punya pengaturan tambahan.</p>
   </div>
 </template>
 

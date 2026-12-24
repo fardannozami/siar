@@ -69,6 +69,16 @@ func (l *Library) Verify(id, exp, sig string) bool {
 	return err == nil && time.Now().Unix() < n && l.box.Verify(id+"|"+exp, sig)
 }
 
+// UploadPath memberi izin unggah sementara atas nama pengguna.
+func (l *Library) UploadPath(userID string, until time.Time) string {
+	exp := strconv.FormatInt(until.Unix(), 10)
+	return fmt.Sprintf("/u/%s/%s/%s", userID, exp, l.box.Sign("upload|"+userID+"|"+exp))
+}
+
+func (l *Library) VerifyUpload(userID, exp, sig string) bool {
+	return l.Verify("upload|"+userID, exp, sig)
+}
+
 // ForProvider menyiapkan media agar bisa dipakai paket provider.
 func (l *Library) ForProvider(items []store.Media) []provider.Media {
 	out := make([]provider.Media, len(items))

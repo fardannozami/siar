@@ -124,30 +124,35 @@ func (s *Server) savePost(w http.ResponseWriter, r *http.Request, u store.User) 
 	if err := read(w, r, &in); err != nil {
 		return err
 	}
+	p, err := s.save(r.Context(), u, r.PathValue("id"), in)
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, p)
+}
+
+// save memvalidasi lalu menyimpan post; id kosong berarti post baru.
+func (s *Server) save(ctx context.Context, u store.User, id string, in store.PostInput) (store.Post, error) {
 	if in.ScheduledAt.IsZero() {
-		return fail(http.StatusUnprocessableEntity, "waktu terbit wajib diisi")
+		return store.Post{}, fail(http.StatusUnprocessableEntity, "waktu terbit wajib diisi")
 	}
 	if !in.Draft {
-		issues, err := s.check(r.Context(), u, in)
+		issues, err := s.check(ctx, u, in)
 		if err != nil {
-			return err
+			return store.Post{}, err
 		}
 		if len(issues) > 0 {
-			return &apiError{status: http.StatusUnprocessableEntity, Msg: "Post belum siap dijadwalkan", Issues: issues}
+			return store.Post{}, &apiError{status: http.StatusUnprocessableEntity, Msg: "Post belum siap dijadwalkan", Issues: issues}
 		}
 		if now := time.Now(); in.ScheduledAt.Before(now) {
 			in.ScheduledAt = now // waktu lampau berarti "terbitkan sekarang"
 		}
 	}
-	id, err := s.Store.SavePost(r.Context(), u.ID, r.PathValue("id"), in)
+	id, err := s.Store.SavePost(ctx, u.ID, id, in)
 	if err != nil {
-		return err
+		return store.Post{}, err
 	}
-	p, err := s.Store.GetPost(r.Context(), u.ID, id)
-	if err != nil {
-		return err
-	}
-	return reply(w, http.StatusOK, p)
+	return s.Store.GetPost(ctx, u.ID, id)
 }
 
 // check menjalankan aturan tiap platform sebelum post masuk antrean.

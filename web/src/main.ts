@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
+import { followUpdates } from './version'
 import { api, session, type User } from './api'
 import '@fontsource-variable/inter/wght.css'
 import './styles.css'
@@ -11,6 +12,7 @@ const router = createRouter({
     { path: '/', component: () => import('./views/Calendar.vue') },
     { path: '/queue', component: () => import('./views/Queue.vue') },
     { path: '/channels', component: () => import('./views/Channels.vue') },
+    { path: '/assistant', component: () => import('./views/Assistant.vue') },
     { path: '/compose', component: () => import('./views/Composer.vue') },
     { path: '/posts/:id/edit', component: () => import('./views/Composer.vue') },
     { path: '/posts/:id', component: () => import('./views/PostDetail.vue') },
@@ -28,4 +30,5 @@ router.beforeEach(async (to) => {
   if (to.path === '/login' && session.user) return '/'
 })
 
+followUpdates(router)
 createApp(App).use(router).mount('#app')

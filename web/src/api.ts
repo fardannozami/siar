@@ -76,7 +76,7 @@ export const isVideo = (m: Media) => m.mime.startsWith('video/')
 export const mediaURL = (m: Media) => `/api/media/${m.id}/file`
 
 export const statusLabel: Record<Status, string> = {
-  draft: 'Draf', scheduled: 'Terjadwal', publishing: 'Diterbitkan…',
+  draft: 'Draf', scheduled: 'Terjadwal', publishing: 'Sedang diproses…',
   published: 'Terbit', failed: 'Gagal', uncertain: 'Perlu dicek',
 }
 
@@ -90,3 +90,28 @@ export const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-
 export const toLocalInput = (d: Date) => `${dayKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 export const time = (s: string) => new Date(s).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
 export const dateTime = (s: string) => new Date(s).toLocaleString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+const daysAway = (d: Date) => Math.round((startOfDay(d) - startOfDay(new Date())) / 864e5)
+export const longDay = (d: Date) => d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })
+// "Hari ini", "Besok", atau "Sabtu, 26 Des".
+export function shortDay(d: Date): string {
+  const n = daysAway(d)
+  if (n === 0) return 'Hari ini'
+  if (n === 1) return 'Besok'
+  return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' })
+}
+const relative = new Intl.RelativeTimeFormat('id-ID', { numeric: 'always' })
+export function fromNow(s: string): string {
+  const min = Math.round((new Date(s).getTime() - Date.now()) / 6e4)
+  if (min <= 0) return 'sebentar lagi'
+  if (min < 60) return relative.format(min, 'minute')
+  if (min < 36 * 60) return relative.format(Math.round(min / 60), 'hour')
+  return relative.format(daysAway(new Date(s)), 'day')
+}
+
+// Semua post yang relevan untuk ringkasan dan antrean.
+export function recentPosts(): Promise<Post[]> {
+  const day = 864e5, now = Date.now()
+  return api('GET', `/posts?from=${new Date(now - 90 * day).toISOString()}&to=${new Date(now + 365 * day).toISOString()}`)
+}

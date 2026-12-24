@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import MediaThumb from '../components/MediaThumb.vue'
 import PlatformBadge from '../components/PlatformBadge.vue'
+import Skeleton from '../components/Skeleton.vue'
 import StatusTag from '../components/StatusTag.vue'
 import { api, dateTime, editable, message, type Post, type Target } from '../api'
 import { ask } from '../confirm'
@@ -37,7 +38,7 @@ async function remove() {
 </script>
 
 <template>
-  <div class="col">
+  <div class="col page">
     <p v-if="error" class="notice" role="alert">{{ error }}</p>
     <template v-if="post">
       <header class="head">
@@ -64,7 +65,7 @@ async function remove() {
         </div>
       </div>
     </template>
-    <p v-else-if="!error" class="muted">Memuat…</p>
+    <Skeleton v-else-if="!error" :rows="3" />
   </div>
 </template>
 

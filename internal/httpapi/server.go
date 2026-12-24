@@ -87,6 +87,12 @@ func (s *Server) Handler() http.Handler {
 	auth("POST /api/targets/{id}/retry", s.retry)
 	auth("POST /api/targets/{id}/confirm", s.confirm)
 
+	auth("GET /api/tokens", s.listTokens)
+	auth("POST /api/tokens", s.createToken)
+	auth("DELETE /api/tokens/{id}", s.deleteToken)
+	mux.Handle("/mcp", s.mcpHandler())
+	pub("POST /u/{user}/{exp}/{sig}", s.signedUpload)
+
 	pub("/api/", func(http.ResponseWriter, *http.Request) error {
 		return fail(http.StatusNotFound, "endpoint tidak ditemukan")
 	})
@@ -161,6 +167,10 @@ func (s *Server) spa(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		}
 		http.ServeFileFS(w, r, s.Web, name)
+		return
+	}
+	if strings.HasPrefix(name, "assets/") { // aset versi lama; jangan dibalas HTML
+		http.NotFound(w, r)
 		return
 	}
 	b, err := fs.ReadFile(s.Web, "index.html")

@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import Failed from '../components/Failed.vue'
 import Icon from '../components/Icon.vue'
 import PostRow from '../components/PostRow.vue'
 import Segmented from '../components/Segmented.vue'
-import { api, dayKey, message, postStatus, type Post, type Status } from '../api'
+import Skeleton from '../components/Skeleton.vue'
+import { dayKey, longDay, message, postStatus, recentPosts, type Post, type Status } from '../api'
 
 const tabs: { id: string; label: string; match: Status[]; empty: string }[] = [
   { id: 'next', label: 'Berikutnya', match: ['scheduled', 'publishing'], empty: 'Belum ada post terjadwal' },
@@ -11,7 +14,8 @@ const tabs: { id: string; label: string; match: Status[]; empty: string }[] = [
   { id: 'draft', label: 'Draf', match: ['draft'], empty: 'Belum ada draf' },
   { id: 'done', label: 'Terbit', match: ['published'], empty: 'Belum ada post yang terbit' },
 ]
-const tab = ref('next')
+const asked = useRoute().query.tab
+const tab = ref(tabs.some((t) => t.id === asked) ? (asked as string) : 'next')
 const posts = ref<Post[]>([])
 const error = ref('')
 const loading = ref(true)
@@ -19,12 +23,10 @@ const inTab = (id: string) => posts.value.filter((p) => tabs.find((t) => t.id ==
 const shown = computed(() => (tab.value === 'next' ? inTab('next') : inTab(tab.value).toReversed()))
 const options = computed(() => tabs.map((t) => ({ id: t.id, label: t.label, count: t.id === 'attention' ? inTab(t.id).length : undefined })))
 const groups = computed(() => [...Map.groupBy(shown.value, (p) => dayKey(new Date(p.scheduled_at))).values()])
-const dayName = (p: Post) => new Date(p.scheduled_at).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })
+const dayName = (p: Post) => longDay(new Date(p.scheduled_at))
 
 async function load() {
-  const day = 864e5
-  const from = new Date(Date.now() - 90 * day).toISOString(), to = new Date(Date.now() + 365 * day).toISOString()
-  try { posts.value = await api('GET', `/posts?from=${from}&to=${to}`); error.value = '' }
+  try { posts.value = await recentPosts(); error.value = '' }
   catch (e) { error.value = message(e) } finally { loading.value = false }
 }
 let timer = 0
@@ -33,10 +35,10 @@ onUnmounted(() => clearInterval(timer))
 </script>
 
 <template>
-  <div class="col">
+  <div class="col page">
     <header class="head"><h1>Antrean</h1><Segmented v-model="tab" class="seg" :options="options" label="Saring antrean" /></header>
-    <p v-if="error" class="notice" role="alert">{{ error }}</p>
-    <p v-else-if="loading" class="muted">Memuat…</p>
+    <Failed v-if="error && !posts.length" :text="error" @retry="load" />
+    <Skeleton v-else-if="loading" />
     <div v-else-if="!shown.length" class="empty"><Icon name="queue" :size="24" /><strong>{{ tabs.find((t) => t.id === tab)!.empty }}</strong></div>
     <section v-for="g in groups" v-else :key="g[0]!.id">
       <h2>{{ dayName(g[0]!) }}</h2>

@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import Failed from '../components/Failed.vue'
 import Icon from '../components/Icon.vue'
 import MonthPicker from '../components/MonthPicker.vue'
+import Overview from '../components/Overview.vue'
 import PlatformBadge from '../components/PlatformBadge.vue'
 import PostRow from '../components/PostRow.vue'
+import Skeleton from '../components/Skeleton.vue'
 import StatusTag from '../components/StatusTag.vue'
-import { api, dayKey, editable, message, postStatus, statusLabel, time, type Post } from '../api'
+import { api, dayKey, editable, longDay as dayName, message, postStatus, recentPosts, statusLabel, time, type Channel, type Post } from '../api'
 
 const now = new Date()
 const month = ref(new Date(now.getFullYear(), now.getMonth(), 1))
@@ -23,11 +26,9 @@ const days = computed(() => {
   return Array.from({ length: weeks * 7 }, (_, i) => new Date(y, m, 1 - lead + i))
 })
 const byDay = computed(() => Map.groupBy(posts.value, (p) => dayKey(new Date(p.scheduled_at))))
-const title = computed(() => month.value.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }))
+const title = computed(() => month.value.toLocaleDateString('id-ID', { month: 'long', year: month.value.getFullYear() === now.getFullYear() ? undefined : 'numeric' }))
 const today = dayKey(now)
 const past = (d: Date) => dayKey(d) < today
-
-const dayName = (d: Date) => d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })
 
 // Tampilan HP: daftar post untuk satu hari terpilih.
 const startOf = (m: Date) => (dayKey(m).slice(0, 7) === today.slice(0, 7) ? today : dayKey(m))
@@ -35,14 +36,18 @@ const picked = ref(today)
 const day = computed(() => new Date(`${picked.value}T00:00`))
 const dayPosts = computed(() => byDay.value.get(picked.value) ?? [])
 
+const recent = ref<Post[]>([])
+const channels = ref<Channel[]>([])
+const ready = ref(false) // ringkasan dan kalender muncul bersamaan supaya tidak bergeser
+
 let seq = 0
 async function load() {
   const id = ++seq
   const from = days.value[0]!, last = days.value.at(-1)!
   const to = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1)
   try {
-    const r = await api<Post[]>('GET', `/posts?from=${from.toISOString()}&to=${to.toISOString()}`)
-    if (id === seq) { posts.value = r; error.value = '' }
+    const [r, all, cs] = await Promise.all([api<Post[]>('GET', `/posts?from=${from.toISOString()}&to=${to.toISOString()}`), recentPosts(), api<Channel[]>('GET', '/channels')])
+    if (id === seq) { posts.value = r; recent.value = all; channels.value = cs; error.value = ''; ready.value = true }
   } catch (e) { if (id === seq) error.value = message(e) } finally { loading.value = false }
 }
 watch(month, load)
@@ -72,9 +77,13 @@ async function drop(d: Date) {
 </script>
 
 <template>
+  <Failed v-if="!ready && error" :text="error" @retry="load" />
+  <Skeleton v-else-if="!ready" :rows="5" />
+  <div v-else class="page">
+  <Overview :posts="recent" :channels="channels" />
   <header class="head">
-    <h1>{{ title }}</h1>
-    <div class="row">
+    <h1 class="title">{{ title }}</h1>
+    <div class="row turn">
       <button class="btn pill icon" aria-label="Bulan sebelumnya" @click="shift(-1)"><Icon name="prev" /></button>
       <button class="btn pill" @click="show(new Date(now.getFullYear(), now.getMonth(), 1))">Hari ini</button>
       <button class="btn pill icon" aria-label="Bulan berikutnya" @click="shift(1)"><Icon name="next" /></button>
@@ -112,10 +121,13 @@ async function drop(d: Date) {
       </RouterLink>
     </section>
   </div>
+  </div>
 </template>
 
 <style scoped>
 .notice { margin-bottom: 20px; }
+.title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turn { flex-wrap: nowrap; flex: none; }
 .phone { display: none; }
 .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5px; background: var(--line); border: .5px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow-table); overflow: hidden; }
 .dow { padding: 8px 12px; background: var(--card); color: var(--ink-11); }
@@ -139,7 +151,11 @@ async function drop(d: Date) {
 .text { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 /* Layar 1x tidak bisa menggambar 0.5px secara merata. */
 @media (max-resolution: 1.49dppx) { .grid { gap: 1px; border-width: 1px; } }
-@media (prefers-color-scheme: dark) { .day.out { background: var(--ink-1); } .chip { --chip: var(--ink-4); } .chip:hover { background: var(--ink-5); } .chip.draft { background: var(--ink-3); } .grid { --shadow-button: 0 0 0 .5px var(--ink-7), 0 1px 2px 0 rgb(0 0 0 / .5); --control: var(--ink-5); } }
+:where([data-theme='dark']) .day.out { background: var(--ink-1); }
+:where([data-theme='dark']) .chip { --chip: var(--ink-4); }
+:where([data-theme='dark']) .chip:hover { background: var(--ink-5); }
+:where([data-theme='dark']) .chip.draft { background: var(--ink-3); }
+:where([data-theme='dark']) .grid { --shadow-button: 0 0 0 .5px var(--ink-7), 0 1px 2px 0 rgb(0 0 0 / .5); --control: var(--ink-5); }
 @media (max-width: 767px) {
   .grid { display: none; }
   .phone { display: block; }

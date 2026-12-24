@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import Avatar from '../components/Avatar.vue'
 import Icon from '../components/Icon.vue'
 import MediaThumb from '../components/MediaThumb.vue'
 import PlatformBadge from '../components/PlatformBadge.vue'
+import Skeleton from '../components/Skeleton.vue'
 import TargetSettings from '../components/TargetSettings.vue'
+import WhenPicker from '../components/WhenPicker.vue'
 import { api, ApiError, isVideo, message, toLocalInput, upload, type Channel, type Issue, type Media, type Post, type ProviderID, type Settings } from '../api'
 
 interface Choice { on: boolean; custom: boolean; content: string; settings: Settings }
@@ -29,6 +32,10 @@ const defaults: Record<ProviderID, Settings> = {
 const limits: Partial<Record<ProviderID, number>> = { instagram: 2200, threads: 500, youtube: 5000, tiktok: 2200, linkedin: 3000 }
 const selected = computed(() => channels.value.filter((c) => choices[c.id]?.on))
 const hasVideo = computed(() => media.value.some(isVideo))
+// Batas huruf terketat di antara kanal yang memakai teks bersama.
+const tightest = computed(() => selected.value.filter((c) => !choices[c.id]!.custom && limits[c.provider]).sort((a, b) => limits[a.provider]! - limits[b.provider]!)[0])
+// Platform ini punya isian wajib, jadi pengaturannya langsung terbuka.
+const needsInput = (c: Channel) => c.provider === 'youtube' || c.provider === 'tiktok'
 const length = (c: Channel) => [...(choices[c.id]!.custom ? choices[c.id]!.content : content.value)].length
 
 function defaultTime() {
@@ -112,9 +119,9 @@ const whenLabel = computed(() => {
 </script>
 
 <template>
-  <div class="col">
+  <div class="col page">
   <header class="head"><h1>{{ id ? 'Ubah post' : 'Tulis post' }}</h1></header>
-  <p v-if="!ready && !error" class="muted">Memuat…</p>
+  <Skeleton v-if="!ready && !error" />
   <div v-if="ready" class="cols">
     <section class="stack">
       <fieldset>
@@ -122,41 +129,49 @@ const whenLabel = computed(() => {
         <div v-if="!channels.length" class="empty"><strong>Belum ada akun terhubung</strong><span><RouterLink to="/channels">Hubungkan akun</RouterLink> dulu, atau simpan sebagai draf.</span></div>
         <div v-else class="tiles">
           <label v-for="c in channels" :key="c.id" class="tile">
-            <PlatformBadge :id="c.provider" />
-            <span class="name">{{ c.name }}<span v-if="c.status !== 'active'" class="error small"><br />Perlu dihubungkan ulang</span></span>
+            <Avatar :channel="c" />
+            <span class="name">{{ c.name }}<span v-if="c.status !== 'active'" class="error small"><br />Perlu dihubungkan ulang</span><span v-else-if="c.username" class="muted small"><br />@{{ c.username }}</span></span>
             <input v-model="choices[c.id]!.on" type="checkbox" />
           </label>
         </div>
       </fieldset>
 
-      <label class="field">Teks<textarea v-model="content" class="input" rows="6" placeholder="Tulis caption untuk semua kanal" /></label>
+      <label class="field">Teks<textarea v-model="content" class="input" rows="6" placeholder="Tulis caption untuk semua kanal" />
+        <span v-if="tightest" class="small num" :class="length(tightest) > limits[tightest.provider]! ? 'error' : 'muted'">{{ length(tightest) }} / {{ limits[tightest.provider] }} huruf{{ selected.length > 1 ? `, batas ${tightest.name}` : '' }}</span></label>
 
       <div class="drop" @dragover.prevent @drop.prevent="addFiles($event.dataTransfer?.files)">
-        <ul v-if="media.length" class="thumbs">
+        <ul class="thumbs">
           <li v-for="(m, i) in media" :key="m.id">
             <MediaThumb :media="m" />
             <div class="tools">
-              <button v-if="i > 0" aria-label="Geser ke kiri" @click="move(i, -1)"><Icon name="prev" /></button>
-              <button v-if="i < media.length - 1" aria-label="Geser ke kanan" @click="move(i, 1)"><Icon name="next" /></button>
-              <button :aria-label="`Lepas ${m.filename}`" @click="media.splice(i, 1)"><Icon name="close" /></button>
+              <button v-if="i > 0" type="button" aria-label="Geser ke kiri" @click="move(i, -1)"><Icon name="prev" /></button>
+              <button v-if="i < media.length - 1" type="button" aria-label="Geser ke kanan" @click="move(i, 1)"><Icon name="next" /></button>
+              <button type="button" :aria-label="`Lepas ${m.filename}`" @click="media.splice(i, 1)"><Icon name="close" /></button>
             </div>
           </li>
+          <li class="add" :class="{ wide: !media.length }"><label class="pick"><Icon name="image" :size="20" />{{ media.length ? 'Tambah' : 'Tambah foto atau video' }}<input type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" @change="pick" /></label></li>
         </ul>
-        <label class="btn pick"><Icon name="image" />Tambah foto atau video<input type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" @change="pick" /></label>
         <p v-for="u in uploads" :key="u.name" class="small muted num" role="status">Mengunggah {{ u.name }}: {{ u.pct }}%</p>
       </div>
 
-      <section v-for="c in selected" :key="c.id" class="card pad settings">
-        <div class="line"><PlatformBadge :id="c.provider" /><h2>{{ c.name }}</h2>
-          <span v-if="limits[c.provider]" class="count num" :class="length(c) > limits[c.provider]! ? 'error' : 'muted'">{{ length(c) }} / {{ limits[c.provider] }}</span></div>
-        <label class="check"><input v-model="choices[c.id]!.custom" type="checkbox" @change="choices[c.id]!.content ||= content" />Pakai teks khusus untuk kanal ini</label>
-        <textarea v-if="choices[c.id]!.custom" v-model="choices[c.id]!.content" class="input" rows="5" :aria-label="`Teks khusus ${c.name}`" />
-        <TargetSettings v-model="choices[c.id]!.settings" :channel="c" :has-video="hasVideo" />
+      <section v-if="selected.length">
+        <p class="label">Pengaturan per kanal</p>
+        <div class="card rows">
+          <details v-for="c in selected" :key="c.id" :open="needsInput(c)">
+            <summary><PlatformBadge :id="c.provider" /><span class="name">{{ c.name }}</span><span v-if="choices[c.id]!.custom" class="muted small">Teks khusus</span><Icon name="down" class="chev" /></summary>
+            <div class="settings">
+              <label class="toggle">Pakai teks khusus<input v-model="choices[c.id]!.custom" class="switch" type="checkbox" role="switch" @change="choices[c.id]!.content ||= content" /></label>
+              <label v-if="choices[c.id]!.custom" class="field"><textarea v-model="choices[c.id]!.content" class="input" rows="4" :aria-label="`Teks khusus ${c.name}`" />
+                <span v-if="limits[c.provider]" class="small num" :class="length(c) > limits[c.provider]! ? 'error' : 'muted'">{{ length(c) }} / {{ limits[c.provider] }} huruf</span></label>
+              <TargetSettings v-model="choices[c.id]!.settings" :channel="c" :has-video="hasVideo" />
+            </div>
+          </details>
+        </div>
       </section>
     </section>
 
     <aside class="side">
-      <label class="field">Waktu terbit<input v-model="at" class="input" type="datetime-local" /></label>
+      <WhenPicker v-model="at" />
       <div v-if="error" ref="notice" class="notice" role="alert">{{ error }}
         <ul v-if="issues.length"><li v-for="(i, n) in issues" :key="n"><strong v-if="i.channel">{{ i.channel }}: </strong>{{ i.message }}</li></ul>
       </div>
@@ -173,36 +188,45 @@ const whenLabel = computed(() => {
 .col { max-width: 960px; margin: 0 auto; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 40px; align-items: start; }
 .side { position: sticky; top: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.side .field { margin-bottom: 8px; }
+.side fieldset { margin-bottom: 8px; }
 .go .btn { width: 100%; }
 legend { padding: 0 0 8px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-.tile { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px 12px; border-radius: var(--r); background: var(--ink-2); cursor: pointer; transition: background-color .15s var(--ease), scale .15s var(--ease); }
-.tile:has(:checked) { background: var(--ink-3); }
+.tile { --under: var(--ink-2); display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px 12px; border-radius: var(--r); background: var(--ink-2); cursor: pointer; transition: background-color .15s var(--ease), scale .15s var(--ease); }
+.tile:has(:checked) { --under: var(--ink-3); background: var(--ink-3); }
 .tile:active { scale: .99; }
 .tile:has(:focus-visible) { outline: 2px solid var(--ink-10); outline-offset: 2px; }
 .tile input { margin: 0; outline: 0; }
 .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.drop { display: grid; justify-items: start; gap: 12px; }
-.pick { position: relative; overflow: hidden; }
+.drop { display: grid; gap: 12px; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.thumbs li { position: relative; aspect-ratio: 1; border-radius: var(--r-card); box-shadow: 0 0 0 .5px var(--line); overflow: hidden; }
+.thumbs .add { box-shadow: none; overflow: visible; }
+.thumbs .wide { grid-column: 1 / -1; aspect-ratio: auto; height: 72px; }
+.pick { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; border-radius: var(--r-card); background: var(--control); box-shadow: var(--shadow-button); cursor: pointer; transition: scale .15s var(--ease), background-color .15s var(--ease); }
+.pick svg { color: var(--ink-10); }
+.wide .pick { flex-direction: row; gap: 8px; }
+.pick:active { scale: .98; background: var(--control-hover); }
 .pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .pick:focus-within { outline: 2px solid var(--ink-10); outline-offset: 2px; }
-.thumbs { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
-.thumbs li { position: relative; aspect-ratio: 1; border-radius: var(--r-card); box-shadow: 0 0 0 .5px var(--line); overflow: hidden; }
-.tools { position: absolute; inset: auto 6px 6px; display: flex; justify-content: flex-end; }
-.tools button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; background: rgb(0 0 0 / .6); color: #fff; cursor: pointer; }
+.tools { position: absolute; inset: auto 4px 4px; display: flex; justify-content: flex-end; }
+.tools button { display: grid; place-items: center; width: 32px; height: 36px; padding: 0; border: 0; background: rgb(0 0 0 / .6); color: #fff; cursor: pointer; }
 .tools button:first-child { border-radius: 99px 0 0 99px; }
 .tools button:last-child { border-radius: 0 99px 99px 0; }
-.tools button:only-child { border-radius: 99px; }
-.settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.line { display: flex; align-items: center; gap: 10px; }
-.count { margin-left: auto; }
-@media (prefers-color-scheme: dark) { .tile:has(:checked) { background: var(--ink-4); } }
+.tools button:only-child { width: 36px; border-radius: 99px; }
+.label { margin-bottom: 8px; }
+summary { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border-radius: inherit; list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary:focus-visible { outline-offset: -2px; }
+.chev { color: var(--ink-9); transition: rotate .15s var(--ease); }
+[open] > summary .chev { rotate: 180deg; }
+.settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 4px 16px 20px; }
+:where([data-theme='dark']) .tile:has(:checked) { background: var(--ink-4); }
 @media (max-width: 1000px) { .cols { grid-template-columns: minmax(0, 1fr); gap: 20px; } .side { position: static; } }
 @media (max-width: 767px) {
   .head { margin-bottom: 16px; }
   .tiles { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .pick { width: 100%; }
+  .thumbs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .cols { padding-bottom: 24px; }
   .go { position: fixed; z-index: 4; inset: auto 0 0; padding: 12px var(--gutter) max(16px, env(safe-area-inset-bottom)); background: var(--surface); box-shadow: 0 -.5px 0 var(--line); }
 }
