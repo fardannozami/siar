@@ -190,20 +190,30 @@ func (s *Store) OtherSessions(ctx context.Context, userID, token string) (n int,
 	return
 }
 
-func (s *Store) DeleteOtherSessions(ctx context.Context, userID, token string) error {
-	_, err := s.db.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2`, userID, secret.Hash(token))
+// DeleteOtherSessions menyisakan sesi token, tetapi dengan token baru next.
+func (s *Store) DeleteOtherSessions(ctx context.Context, userID, token, next string) error {
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error { return rotateSession(ctx, tx, userID, token, next) })
+}
+
+// rotateSession mengganti token sesi ini karena cookie yang dicuri isinya sama dengan
+// milik pemiliknya. Masa berlakunya tetap, supaya sesi lama tidak dianggap baru masuk.
+func rotateSession(ctx context.Context, tx pgx.Tx, userID, token, next string) error {
+	tag, err := tx.Exec(ctx, `UPDATE sessions SET token_hash = $3 WHERE user_id = $1 AND token_hash = $2`, userID, secret.Hash(token), secret.Hash(next))
+	if err := affected(tag, err, ErrNotFound); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2`, userID, secret.Hash(next))
 	return err
 }
 
-// ChangePassword mengganti hash lama dan menghapus sesi selain token ini sekaligus.
-func (s *Store) ChangePassword(ctx context.Context, userID, old, hash, token string) error {
+// ChangePassword mengganti hash lama dan mematikan semua token sesi kecuali next sekaligus.
+func (s *Store) ChangePassword(ctx context.Context, userID, old, hash, token, next string) error {
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE users SET password_hash = $3 WHERE id = $1 AND password_hash = $2`, userID, old, hash)
 		if err := affected(tag, err, ErrConflict); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2`, userID, secret.Hash(token))
-		return err
+		return rotateSession(ctx, tx, userID, token, next)
 	})
 }
 

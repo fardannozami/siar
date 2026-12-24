@@ -9,6 +9,7 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/fardannozami/siar/internal/secret"
 	"github.com/fardannozami/siar/internal/store"
 )
 
@@ -67,16 +68,20 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, u store.
 	if err != nil {
 		return err
 	}
-	if err := s.Store.ChangePassword(r.Context(), u.ID, old, string(hash), sessionToken(r)); err != nil {
+	next := secret.Random()
+	if err := s.Store.ChangePassword(r.Context(), u.ID, old, string(hash), sessionToken(r), next); err != nil {
 		return err
 	}
+	s.setCookie(w, next, int(sessionTTL.Seconds()))
 	return reply(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (s *Server) logoutOthers(w http.ResponseWriter, r *http.Request, u store.User) error {
-	if err := s.Store.DeleteOtherSessions(r.Context(), u.ID, sessionToken(r)); err != nil {
+	next := secret.Random()
+	if err := s.Store.DeleteOtherSessions(r.Context(), u.ID, sessionToken(r), next); err != nil {
 		return err
 	}
+	s.setCookie(w, next, int(sessionTTL.Seconds()))
 	return reply(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

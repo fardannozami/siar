@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -34,6 +35,28 @@ func TestLoginLockout(t *testing.T) {
 	}
 	e.call(attacker, "POST", "/api/auth/login", cred, 429, nil)
 	e.call(owner, "POST", "/api/auth/login", cred, 200, nil)
+}
+
+// Cookie yang sudah telanjur dicuri ikut mati walau pemiliknya memakai sesi yang sama.
+func TestStolenCookie(t *testing.T) {
+	e := newEnv(t)
+	base, err := url.Parse(e.base)
+	must(t, err)
+	steal := func() *http.Client {
+		jar, _ := cookiejar.New(nil)
+		jar.SetCookies(base, e.c.Jar.Cookies(base))
+		return &http.Client{Jar: jar}
+	}
+	for path, in := range map[string]any{
+		"/api/account/logout-others": nil,
+		"/api/account/password":      map[string]string{"current": "rahasia-sekali", "new": "rahasia-sekali"},
+	} {
+		thief := steal()
+		e.call(thief, "GET", "/api/me", nil, 200, nil)
+		e.call(e.c, "POST", path, in, 200, nil)
+		e.call(thief, "GET", "/api/me", nil, 401, nil)
+		e.call(e.c, "GET", "/api/me", nil, 200, nil)
+	}
 }
 
 func TestChangePassword(t *testing.T) {
