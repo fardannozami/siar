@@ -65,6 +65,10 @@ func (s *Server) Handler() http.Handler {
 	pub("POST /api/auth/logout", s.logout)
 	auth("GET /api/me", func(w http.ResponseWriter, _ *http.Request, u store.User) error { return reply(w, http.StatusOK, u) })
 
+	auth("GET /api/account", s.account)
+	auth("POST /api/account/password", s.changePassword)
+	auth("POST /api/account/logout-others", s.logoutOthers)
+
 	auth("GET /api/providers", s.listProviders)
 	auth("GET /api/oauth/{provider}/start", s.oauthStart)
 	mux.HandleFunc("GET /api/oauth/{provider}/callback", s.oauthCallback)

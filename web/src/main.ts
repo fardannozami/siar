@@ -16,6 +16,7 @@ const router = createRouter({
     { path: '/replies/new', component: () => import('./views/ReplyForm.vue') },
     { path: '/replies/:id', component: () => import('./views/ReplyForm.vue') },
     { path: '/assistant', component: () => import('./views/Assistant.vue') },
+    { path: '/account', component: () => import('./views/Account.vue') },
     { path: '/compose', component: () => import('./views/Composer.vue') },
     { path: '/posts/:id/edit', component: () => import('./views/Composer.vue') },
     { path: '/posts/:id', component: () => import('./views/PostDetail.vue') },

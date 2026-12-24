@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"net/http"
+	"net/http/cookiejar"
 	"strings"
 	"testing"
 )
@@ -33,4 +34,48 @@ func TestLoginLockout(t *testing.T) {
 	}
 	e.call(attacker, "POST", "/api/auth/login", cred, 429, nil)
 	e.call(owner, "POST", "/api/auth/login", cred, 200, nil)
+}
+
+func TestChangePassword(t *testing.T) {
+	e := newEnv(t)
+	cred := map[string]string{"email": "ganti@test.dev", "name": "Ganti", "password": "rahasia-sekali"}
+	open := func(path string, want int) *http.Client {
+		jar, _ := cookiejar.New(nil)
+		c := &http.Client{Jar: jar}
+		e.call(c, "POST", path, cred, want, nil)
+		return c
+	}
+	others := func(c *http.Client, want int) {
+		t.Helper()
+		var out struct {
+			N int `json:"other_sessions"`
+		}
+		if e.call(c, "GET", "/api/account", nil, 200, &out); out.N != want {
+			t.Fatalf("sesi lain %d, ingin %d", out.N, want)
+		}
+	}
+	a, b := open("/api/auth/register", 200), open("/api/auth/login", 200)
+	others(a, 1)
+	e.call(a, "POST", "/api/account/logout-others", nil, 200, nil)
+	e.call(b, "GET", "/api/me", nil, 401, nil)
+	e.call(e.c, "GET", "/api/me", nil, 200, nil) // pengguna lain tidak terpengaruh
+
+	b = open("/api/auth/login", 200)
+	change := func(current, next string, want int) {
+		t.Helper()
+		e.call(a, "POST", "/api/account/password", map[string]string{"current": current, "new": next}, want, nil)
+	}
+	change("salah", "kata-sandi-baru", 422)
+	change("rahasia-sekali", "pendek", 422)
+	change("rahasia-sekali", "kata-sandi-baru", 200)
+	others(a, 0)
+	e.call(b, "GET", "/api/me", nil, 401, nil)
+	open("/api/auth/login", 401)
+	cred["password"] = "kata-sandi-baru"
+	open("/api/auth/login", 200)
+	e.call(&http.Client{}, "POST", "/api/account/password", nil, 401, nil)
+	for range 8 {
+		change("salah", "kata-sandi-baru", 422)
+	}
+	change("salah", "kata-sandi-baru", 429)
 }

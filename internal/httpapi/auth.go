@@ -80,8 +80,8 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) error {
 	if a, err := mail.ParseAddress(in.Email); err != nil || a.Address != in.Email || len(in.Email) > maxEmail {
 		return fail(http.StatusUnprocessableEntity, "email tidak valid")
 	}
-	if len(in.Password) < 10 || len(in.Password) > 72 { // 72 byte = batas bcrypt
-		return fail(http.StatusUnprocessableEntity, "kata sandi harus 10 sampai 72 karakter")
+	if err := checkPassword(in.Password); err != nil {
+		return err
 	}
 	if in.Name == "" {
 		return fail(http.StatusUnprocessableEntity, "nama wajib diisi")

@@ -36,6 +36,7 @@ async function logout() {
       <p>{{ session.user.name }}<br /><span class="muted">{{ session.user.email }}</span></p>
       <RouterLink to="/replies" class="btn" @click="menu?.hidePopover()"><Icon name="reply" />Balas otomatis</RouterLink>
       <RouterLink to="/assistant" class="btn" @click="menu?.hidePopover()"><Icon name="assistant" />Asisten AI</RouterLink>
+      <RouterLink to="/account" class="btn" @click="menu?.hidePopover()"><Icon name="user" />Akun</RouterLink>
       <button class="btn" @click="logout">Keluar</button>
     </div>
 
@@ -47,6 +48,7 @@ async function logout() {
       <RouterLink to="/channels" class="item"><Icon name="channels" />Kanal</RouterLink>
       <RouterLink to="/replies" class="item wide"><Icon name="reply" />Balas otomatis</RouterLink>
       <RouterLink to="/assistant" class="item wide"><Icon name="assistant" />Asisten AI</RouterLink>
+      <RouterLink to="/account" class="item wide"><Icon name="user" />Akun</RouterLink>
       <div class="me wide"><span>{{ session.user.name }}</span><button class="btn pill" @click="logout">Keluar</button></div>
     </nav>
     <main ref="panel"><RouterView :key="$route.path" /></main>

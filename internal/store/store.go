@@ -153,6 +153,28 @@ func (s *Store) DeleteSession(ctx context.Context, token string) error {
 	return err
 }
 
+func (s *Store) OtherSessions(ctx context.Context, userID, token string) (n int, err error) {
+	err = s.db.QueryRow(ctx, `SELECT count(*) FROM sessions WHERE user_id = $1 AND token_hash <> $2 AND expires_at > now()`, userID, secret.Hash(token)).Scan(&n)
+	return
+}
+
+func (s *Store) DeleteOtherSessions(ctx context.Context, userID, token string) error {
+	_, err := s.db.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2`, userID, secret.Hash(token))
+	return err
+}
+
+// ChangePassword mengganti hash lama dan menghapus sesi selain token ini sekaligus.
+func (s *Store) ChangePassword(ctx context.Context, userID, old, hash, token string) error {
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE users SET password_hash = $3 WHERE id = $1 AND password_hash = $2`, userID, old, hash)
+		if err := affected(tag, err, ErrConflict); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2`, userID, secret.Hash(token))
+		return err
+	})
+}
+
 func (s *Store) CreateOAuthState(ctx context.Context, state, userID, provider string) error {
 	_, err := s.db.Exec(ctx, `INSERT INTO oauth_states (state_hash, user_id, provider, expires_at) VALUES ($1, $2, $3, now() + interval '15 minutes')`, secret.Hash(state), userID, provider)
 	return err
