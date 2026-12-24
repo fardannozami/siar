@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"strings"
 	"testing"
@@ -81,7 +82,8 @@ func newEnv(t *testing.T) *env {
 	e.demo.Redirect = e.base + "/api/oauth/demo/callback"
 	e.lib, err = media.New(t.TempDir(), e.base, box)
 	must(t, err)
-	srv := &httpapi.Server{Config: config.Config{PublicURL: e.base, AllowRegistration: true, MaxUploadBytes: 1 << 20},
+	srv := &httpapi.Server{Config: config.Config{PublicURL: e.base, AllowRegistration: true, MaxUploadBytes: 1 << 20,
+		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}},
 		Store: st, Library: e.lib, Providers: e.reg, Web: fstest.MapFS{"index.html": {Data: []byte("<app>")}}}
 	ts.Config.Handler = srv.Handler()
 	ts.Start()

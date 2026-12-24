@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -32,6 +33,8 @@ type Config struct {
 	LinkedInPages   bool
 	LinkedInVersion string
 	MetaVersion     string
+
+	TrustedProxies []netip.Prefix // proxy yang X-Forwarded-For-nya dipercaya
 }
 
 func (c Config) Secure() bool { return strings.HasPrefix(c.PublicURL, "https://") }
@@ -74,6 +77,13 @@ func Load() (Config, error) {
 		errs = append(errs, errors.New("MAX_UPLOAD_MB harus angka >= 1"))
 	}
 	c.MaxUploadBytes = mb << 20
+	for _, v := range strings.Split(env("TRUSTED_PROXIES", "127.0.0.0/8,::1/128"), ",") {
+		p, err := netip.ParsePrefix(strings.TrimSpace(v))
+		if err != nil {
+			errs = append(errs, fmt.Errorf("TRUSTED_PROXIES tidak valid: %q harus berupa CIDR, mis. 172.17.0.0/16", v))
+		}
+		c.TrustedProxies = append(c.TrustedProxies, p)
+	}
 	return c, errors.Join(errs...)
 }
 

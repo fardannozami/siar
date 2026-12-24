@@ -2,9 +2,10 @@ package httpapi
 
 import (
 	"errors"
-	"net"
 	"net/http"
 	"net/mail"
+	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -85,7 +86,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) error {
 	if in.Name == "" {
 		return fail(http.StatusUnprocessableEntity, "nama wajib diisi")
 	}
-	if !s.logins.allow(map[string]int{"reg:" + clientIP(r): 10}) {
+	if !s.logins.allow(map[string]int{"reg:" + s.clientIP(r): 10}) {
 		return fail(http.StatusTooManyRequests, "terlalu banyak percobaan; coba lagi nanti")
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), 12)
@@ -115,7 +116,9 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 	if len(in.Email) > maxEmail || len(in.Password) > 72 {
 		return fail(http.StatusUnauthorized, "email atau kata sandi salah")
 	}
-	if !s.logins.allow(map[string]int{"ip:" + clientIP(r): 50, "mail:" + in.Email: 10}) {
+	// Batas per email digabung dengan alamat, supaya orang lain tidak bisa mengunci pemilik akun.
+	ip := s.clientIP(r)
+	if !s.logins.allow(map[string]int{"ip:" + ip: 50, "mail:" + in.Email + "|" + ip: 10}) {
 		return fail(http.StatusTooManyRequests, "terlalu banyak percobaan; coba lagi dalam 15 menit")
 	}
 	u, hash, err := s.Store.UserByEmail(r.Context(), in.Email)
@@ -154,10 +157,27 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
 	return reply(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
+// clientIP mengembalikan alamat pengunjung sebagai kunci pembatas. X-Forwarded-For
+// hanya dipercaya dari proxy tepercaya, dan hanya entri terakhir: itulah yang ditulis
+// proxy, sedangkan entri sebelumnya bisa dipalsukan pengunjung.
+func (s *Server) clientIP(r *http.Request) string {
+	ap, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
 	}
-	return host
+	ip := ap.Addr().Unmap()
+	if slices.ContainsFunc(s.Config.TrustedProxies, func(p netip.Prefix) bool { return p.Contains(ip) }) {
+		if v := r.Header.Values("X-Forwarded-For"); len(v) > 0 {
+			last := v[len(v)-1]
+			if fwd, err := netip.ParseAddr(strings.TrimSpace(last[strings.LastIndex(last, ",")+1:])); err == nil {
+				ip = fwd.Unmap()
+			}
+		}
+	}
+	if ip.Is6() { // satu pelanggan biasanya memegang satu /64
+		if p, err := ip.WithZone("").Prefix(64); err == nil {
+			return p.String()
+		}
+	}
+	return ip.String()
 }
