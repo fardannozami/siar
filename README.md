@@ -42,11 +42,7 @@ Redirect URI: `{PUBLIC_URL}/api/oauth/{platform}/callback`.
 
 **Mencegah post ganda.** Progres disimpan sebelum setiap langkah yang tidak bisa dibatalkan. Bila koneksi putus tepat saat menerbitkan dan platform tidak menyediakan cara memeriksanya, status menjadi "Perlu dicek" dan tidak diulang otomatis. Kegagalan sementara lain diulang sampai 8 kali.
 
-**Asisten AI (MCP).** `/mcp` menyajikan Siar lewat MCP Streamable HTTP. Buat token di menu Asisten AI, lalu:
-
-```sh
-claude mcp add --scope user --transport http siar https://DOMAIN/mcp --header "Authorization: Bearer siar_..."
-```
+**Asisten AI (MCP).** `/mcp` menyajikan Siar lewat MCP Streamable HTTP. Buat token di menu Asisten AI; halamannya menampilkan konfigurasi untuk Claude Code, Codex, OpenCode, Command Code, Antigravity, Cursor, VS Code, dan aplikasi lain.
 
 Alatnya: `list_channels`, `list_media`, `request_media_upload`, `list_posts`, `get_post`, `create_post`, `update_post`, `delete_post`, `retry_target`. Token hanya disimpan sebagai hash dan bisa dicabut kapan saja. Klien yang hanya mendukung login OAuth belum bisa dipakai.
 

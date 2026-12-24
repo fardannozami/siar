@@ -169,7 +169,8 @@ func (s *Server) spa(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, s.Web, name)
 		return
 	}
-	if strings.HasPrefix(name, "assets/") { // aset versi lama; jangan dibalas HTML
+	// Aset versi lama dan pencarian OAuth oleh klien MCP; jangan dibalas HTML.
+	if strings.HasPrefix(name, "assets/") || strings.HasPrefix(name, ".well-known/") {
 		http.NotFound(w, r)
 		return
 	}

@@ -4,6 +4,7 @@ import Failed from '../components/Failed.vue'
 import Icon from '../components/Icon.vue'
 import Skeleton from '../components/Skeleton.vue'
 import { api, dateTime, message } from '../api'
+import { assistants } from '../assistants'
 import { ask } from '../confirm'
 
 interface Token { id: string; name: string; created_at: string; last_used_at: string | null }
@@ -12,10 +13,12 @@ const tokens = ref<Token[]>([])
 const loading = ref(true)
 const loadError = ref('')
 const error = ref('')
-const name = ref('Claude Code')
+const picked = ref(assistants[0]!.id)
+const app = computed(() => assistants.find((a) => a.id === picked.value)!)
+const custom = ref('')
 const busy = ref(false)
 const fresh = ref<(Token & { token: string }) | null>(null)
-const copied = ref('')
+const copied = ref(false)
 
 async function load() {
   loadError.value = ''
@@ -26,7 +29,7 @@ onMounted(load)
 async function create() {
   busy.value = true
   error.value = ''
-  try { fresh.value = await api('POST', '/tokens', { name: name.value }); copied.value = ''; await load() }
+  try { fresh.value = await api('POST', '/tokens', { name: picked.value === 'other' ? custom.value : app.value.label }); copied.value = false; await load() }
   catch (e) { error.value = message(e) } finally { busy.value = false }
 }
 async function revoke(t: Token) {
@@ -36,12 +39,9 @@ async function revoke(t: Token) {
 }
 
 const url = `${location.origin}/mcp`
-const snippets = computed(() => fresh.value ? [
-  { id: 'claude', label: 'Claude Code, jalankan di terminal', text: `claude mcp add --scope user --transport http siar ${url} --header "Authorization: Bearer ${fresh.value.token}"` },
-  { id: 'json', label: 'Aplikasi lain, tempel di pengaturan MCP', text: JSON.stringify({ mcpServers: { siar: { type: 'http', url, headers: { Authorization: `Bearer ${fresh.value.token}` } } } }, null, 2) },
-] : [])
-async function copy(s: { id: string; text: string }) {
-  try { await navigator.clipboard.writeText(s.text); copied.value = s.id }
+const snippet = computed(() => fresh.value ? app.value.config(url, fresh.value.token) : '')
+async function copy() {
+  try { await navigator.clipboard.writeText(snippet.value); copied.value = true }
   catch { error.value = 'Browser menolak menyalin. Pilih teksnya lalu salin sendiri.' }
 }
 </script>
@@ -49,19 +49,24 @@ async function copy(s: { id: string; text: string }) {
 <template>
   <div class="col page">
     <header class="head"><h1>Asisten AI</h1></header>
-    <p class="muted intro">Hubungkan Claude atau asisten lain lewat MCP. Asisten bisa melihat, membuat, menjadwalkan, menerbitkan, dan menghapus post di akun Siar Anda.</p>
+    <p class="muted intro">Hubungkan Claude Code, Codex, OpenCode, dan asisten lain lewat MCP. Asisten bisa melihat, membuat, menjadwalkan, menerbitkan, dan menghapus post di akun Siar Anda.</p>
     <p v-if="error" class="notice" role="alert">{{ error }}</p>
 
     <section v-if="fresh" class="card pad stack" aria-live="polite">
       <div><h2>Token untuk {{ fresh.name }} sudah siap</h2><p class="muted">Salin sekarang. Token ini tidak akan ditampilkan lagi.</p></div>
-      <div v-for="s in snippets" :key="s.id" class="snippet">
-        <div class="bar"><span>{{ s.label }}</span><button class="btn pill" @click="copy(s)"><Icon v-if="copied === s.id" name="check" />{{ copied === s.id ? 'Tersalin' : 'Salin' }}</button></div>
-        <pre tabindex="0">{{ s.text }}</pre>
+      <div>
+        <div class="bar"><span>{{ app.where }}</span><button class="btn pill" @click="copy"><Icon v-if="copied" name="check" />{{ copied ? 'Tersalin' : 'Salin' }}</button></div>
+        <pre tabindex="0">{{ snippet }}</pre>
+        <p v-if="app.note" class="muted small note">{{ app.note }}</p>
       </div>
+      <p class="muted">Setelah itu, buka ulang {{ picked === 'other' ? 'aplikasinya' : app.label }} supaya Siar terbaca.</p>
       <button class="btn" @click="fresh = null">Selesai</button>
     </section>
     <form v-else class="card pad new" @submit.prevent="create">
-      <label class="field">Nama asisten<input v-model.trim="name" class="input" required maxlength="60" /></label>
+      <label class="field">Aplikasi
+        <select v-model="picked" class="input"><option v-for="a in assistants" :key="a.id" :value="a.id">{{ a.label }}</option></select>
+      </label>
+      <label v-if="picked === 'other'" class="field">Nama aplikasi<input v-model.trim="custom" class="input" required maxlength="60" /></label>
       <button class="btn primary" :disabled="busy">Buat token</button>
     </form>
 
@@ -92,6 +97,7 @@ section > h2 { margin-bottom: 12px; }
 .new .field { flex: 1; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 pre { margin: 0; padding: 12px; border-radius: var(--r); background: var(--ink-3); font: 12px/18px ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+.note { margin-top: 8px; }
 .line { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 12px 12px 12px 16px; }
 .who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 767px) { .new { display: grid; gap: 16px; } }

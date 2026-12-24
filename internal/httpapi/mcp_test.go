@@ -177,6 +177,7 @@ func TestMCPAccess(t *testing.T) {
 			t.Errorf("%q: %d, ingin 401", a, s)
 		}
 	}
+	e.call(http.DefaultClient, "GET", "/.well-known/oauth-protected-resource", nil, 404, nil)
 	// Token akses hanya untuk MCP, bukan untuk membuat token baru lewat API web.
 	req, _ := http.NewRequest("GET", e.base+"/api/tokens", nil)
 	req.Header.Set("Authorization", "Bearer "+e.token(other).Token)
