@@ -26,7 +26,7 @@ function step(by: number) {
 <template>
   <div ref="track" class="track" role="radiogroup" :aria-label="label" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
     <span class="thumb" :class="{ ready }" :style="{ width: `${pill.w}px`, transform: `translateX(${pill.x}px)` }" />
-    <button v-for="o in options" :key="o.id" role="radio" :aria-checked="o.id === picked" :tabindex="o.id === picked ? 0 : -1" @click="picked = o.id">
+    <button v-for="o in options" :key="o.id" type="button" role="radio" :aria-checked="o.id === picked" :tabindex="o.id === picked ? 0 : -1" @click="picked = o.id">
       {{ o.label }}<span v-if="o.count" class="count num">{{ o.count }}</span>
     </button>
   </div>
