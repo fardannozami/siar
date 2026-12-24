@@ -1,0 +1,154 @@
+package httpapi
+
+import (
+	"errors"
+	"net"
+	"net/http"
+	"net/mail"
+	"strings"
+	"sync"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
+
+	"github.com/fardannozami/siar/internal/secret"
+	"github.com/fardannozami/siar/internal/store"
+)
+
+const (
+	cookieName = "siar_session"
+	sessionTTL = 30 * 24 * time.Hour
+)
+
+// limiter membatasi percobaan login per kunci dalam jendela 15 menit.
+type limiter struct {
+	mu    sync.Mutex
+	hits  map[string]int
+	reset time.Time
+}
+
+func (l *limiter) allow(limits map[string]int) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if time.Now().After(l.reset) {
+		l.hits, l.reset = map[string]int{}, time.Now().Add(15*time.Minute)
+	}
+	ok := true
+	for key, limit := range limits {
+		l.hits[key]++
+		ok = ok && l.hits[key] <= limit
+	}
+	return ok
+}
+
+func (s *Server) user(r *http.Request) (store.User, error) {
+	c, err := r.Cookie(cookieName)
+	if err != nil {
+		return store.User{}, fail(http.StatusUnauthorized, "silakan masuk")
+	}
+	u, err := s.Store.UserBySession(r.Context(), c.Value)
+	if errors.Is(err, store.ErrNotFound) {
+		return u, fail(http.StatusUnauthorized, "sesi berakhir, silakan masuk lagi")
+	}
+	return u, err
+}
+
+func (s *Server) setup(w http.ResponseWriter, r *http.Request) error {
+	has, err := s.Store.HasUsers(r.Context())
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]bool{"registration": !has || s.Config.AllowRegistration, "first_run": !has})
+}
+
+type credentials struct{ Email, Password, Name string }
+
+func (s *Server) register(w http.ResponseWriter, r *http.Request) error {
+	var in credentials
+	if err := read(w, r, &in); err != nil {
+		return err
+	}
+	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
+	in.Name = strings.TrimSpace(in.Name)
+	if a, err := mail.ParseAddress(in.Email); err != nil || a.Address != in.Email {
+		return fail(http.StatusUnprocessableEntity, "email tidak valid")
+	}
+	if len(in.Password) < 10 || len(in.Password) > 72 { // 72 byte = batas bcrypt
+		return fail(http.StatusUnprocessableEntity, "kata sandi harus 10 sampai 72 karakter")
+	}
+	if in.Name == "" {
+		return fail(http.StatusUnprocessableEntity, "nama wajib diisi")
+	}
+	if !s.logins.allow(map[string]int{"reg:" + clientIP(r): 10}) {
+		return fail(http.StatusTooManyRequests, "terlalu banyak percobaan; coba lagi nanti")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), 12)
+	if err != nil {
+		return err
+	}
+	u, err := s.Store.CreateUser(r.Context(), in.Email, in.Name, string(hash), !s.Config.AllowRegistration)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return fail(http.StatusForbidden, "pendaftaran ditutup")
+	case errors.Is(err, store.ErrConflict):
+		return fail(http.StatusConflict, "email sudah terdaftar")
+	case err != nil:
+		return err
+	}
+	return s.startSession(w, r, u)
+}
+
+var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("siar-dummy-password"), 12)
+
+func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
+	var in credentials
+	if err := read(w, r, &in); err != nil {
+		return err
+	}
+	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
+	if !s.logins.allow(map[string]int{"ip:" + clientIP(r): 50, "mail:" + in.Email: 10}) {
+		return fail(http.StatusTooManyRequests, "terlalu banyak percobaan; coba lagi dalam 15 menit")
+	}
+	u, hash, err := s.Store.UserByEmail(r.Context(), in.Email)
+	if errors.Is(err, store.ErrNotFound) {
+		hash = string(dummyHash) // samakan waktu respons
+	} else if err != nil {
+		return err
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil || u.ID == "" {
+		return fail(http.StatusUnauthorized, "email atau kata sandi salah")
+	}
+	return s.startSession(w, r, u)
+}
+
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.User) error {
+	token := secret.Random()
+	if err := s.Store.CreateSession(r.Context(), token, u.ID, sessionTTL); err != nil {
+		return err
+	}
+	s.setCookie(w, token, int(sessionTTL.Seconds()))
+	return reply(w, http.StatusOK, u)
+}
+
+func (s *Server) setCookie(w http.ResponseWriter, v string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: v, Path: "/", MaxAge: maxAge,
+		HttpOnly: true, Secure: s.Config.Secure(), SameSite: http.SameSiteLaxMode})
+}
+
+func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
+	if c, err := r.Cookie(cookieName); err == nil {
+		if err := s.Store.DeleteSession(r.Context(), c.Value); err != nil {
+			return err
+		}
+	}
+	s.setCookie(w, "", -1)
+	return reply(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}

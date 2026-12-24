@@ -1,0 +1,134 @@
+package httpapi
+
+import (
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/fardannozami/siar/internal/provider"
+	"github.com/fardannozami/siar/internal/secret"
+	"github.com/fardannozami/siar/internal/store"
+)
+
+// platforms adalah semua platform yang didukung, termasuk yang belum dikonfigurasi.
+var platforms = []struct{ id, name string }{
+	{"instagram", "Instagram"}, {"threads", "Threads"}, {"youtube", "YouTube"}, {"tiktok", "TikTok"}, {"linkedin", "LinkedIn"},
+}
+
+func (s *Server) listProviders(w http.ResponseWriter, _ *http.Request, _ store.User) error {
+	type item struct {
+		ID         string `json:"id"`
+		Name       string `json:"name"`
+		Configured bool   `json:"configured"`
+	}
+	var out []item
+	for _, p := range platforms {
+		_, ok := s.Providers.Get(p.id)
+		out = append(out, item{p.id, p.name, ok})
+	}
+	if p, ok := s.Providers.Get("demo"); ok {
+		out = append(out, item{p.ID(), p.Name(), true})
+	}
+	return reply(w, http.StatusOK, out)
+}
+
+func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request, u store.User) error {
+	p, ok := s.Providers.Get(r.PathValue("provider"))
+	if !ok {
+		return fail(http.StatusNotFound, "platform belum dikonfigurasi di server")
+	}
+	state := secret.Random()
+	if err := s.Store.CreateOAuthState(r.Context(), state, u.ID, p.ID()); err != nil {
+		return err
+	}
+	http.Redirect(w, r, p.AuthURL(state), http.StatusFound)
+	return nil
+}
+
+// oauthCallback dibuka langsung oleh browser, jadi hasilnya selalu berupa redirect.
+func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
+	q := url.Values{}
+	if err := s.connect(r); err != nil {
+		msg := "Gagal menghubungkan akun"
+		if ae, ok := errors.AsType[*apiError](err); ok {
+			msg = ae.Msg
+		} else if pe, ok := errors.AsType[*provider.Error](err); ok {
+			msg += ": " + pe.Msg
+		}
+		slog.Warn("oauth gagal", "provider", r.PathValue("provider"), "err", err)
+		q.Set("error", msg)
+	} else {
+		q.Set("connected", r.PathValue("provider"))
+	}
+	http.Redirect(w, r, "/channels?"+q.Encode(), http.StatusSeeOther)
+}
+
+func (s *Server) connect(r *http.Request) error {
+	u, err := s.user(r)
+	if err != nil {
+		return err
+	}
+	p, ok := s.Providers.Get(r.PathValue("provider"))
+	if !ok {
+		return fail(http.StatusNotFound, "platform belum dikonfigurasi")
+	}
+	q := r.URL.Query()
+	if err := s.Store.ConsumeOAuthState(r.Context(), q.Get("state"), u.ID, p.ID()); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return fail(http.StatusBadRequest, "Sesi penghubungan kedaluwarsa; silakan ulangi")
+		}
+		return err
+	}
+	if q.Get("error") != "" || q.Get("code") == "" {
+		return fail(http.StatusBadRequest, "Izin tidak diberikan")
+	}
+	ctx, cancel := timeout(r, 90*time.Second)
+	defer cancel()
+	token, err := p.Exchange(ctx, q.Get("code"))
+	if err != nil {
+		return err
+	}
+	accounts, err := p.Accounts(ctx, token)
+	if err != nil {
+		return err
+	}
+	return s.Store.UpsertChannels(ctx, u.ID, p.ID(), token, accounts)
+}
+
+func (s *Server) listChannels(w http.ResponseWriter, r *http.Request, u store.User) error {
+	cs, err := s.Store.ListChannels(r.Context(), u.ID)
+	return list(w, cs, err)
+}
+
+func (s *Server) deleteChannel(w http.ResponseWriter, r *http.Request, u store.User) error {
+	if err := s.Store.Disconnect(r.Context(), u.ID, r.PathValue("id")); err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// creatorInfo mengambil opsi privasi terbaru, yang wajib ditampilkan menurut aturan TikTok.
+func (s *Server) creatorInfo(w http.ResponseWriter, r *http.Request, u store.User) error {
+	c, err := s.Store.GetChannel(r.Context(), u.ID, r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	p, _ := s.Providers.Get(c.Provider)
+	tt, ok := p.(*provider.TikTok)
+	if !ok {
+		return fail(http.StatusBadRequest, "hanya untuk kanal TikTok")
+	}
+	token, err := s.Store.FreshToken(r.Context(), c.ID, tt, false)
+	if err == nil {
+		var info provider.CreatorInfo
+		if info, err = tt.CreatorInfo(r.Context(), token.Access); err == nil {
+			return reply(w, http.StatusOK, info)
+		}
+	}
+	if pe, ok := errors.AsType[*provider.Error](err); ok {
+		return fail(http.StatusBadGateway, pe.Msg)
+	}
+	return err
+}

@@ -1,0 +1,30 @@
+import { createApp } from 'vue'
+import { createRouter, createWebHistory } from 'vue-router'
+import App from './App.vue'
+import { api, session, type User } from './api'
+import './styles.css'
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', component: () => import('./views/Calendar.vue') },
+    { path: '/queue', component: () => import('./views/Queue.vue') },
+    { path: '/channels', component: () => import('./views/Channels.vue') },
+    { path: '/compose', component: () => import('./views/Composer.vue') },
+    { path: '/posts/:id/edit', component: () => import('./views/Composer.vue') },
+    { path: '/posts/:id', component: () => import('./views/PostDetail.vue') },
+    { path: '/login', component: () => import('./views/Login.vue'), meta: { public: true } },
+    { path: '/:rest(.*)', redirect: '/' },
+  ],
+})
+
+router.beforeEach(async (to) => {
+  if (!session.loaded) {
+    session.user = await api<User>('GET', '/me').catch(() => null)
+    session.loaded = true
+  }
+  if (!to.meta.public && !session.user) return '/login'
+  if (to.path === '/login' && session.user) return '/'
+})
+
+createApp(App).use(router).mount('#app')

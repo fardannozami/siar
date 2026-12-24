@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: siar
+      POSTGRES_PASSWORD: siar
+      POSTGRES_DB: siar
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: [db:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U siar"]
+      interval: 3s
+      retries: 20
+
+  app:
+    profiles: [app]
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://siar:siar@db:5432/siar?sslmode=disable
+      DATA_DIR: /data
+    ports: ["8080:8080"]
+    volumes: [data:/data]
+    stop_grace_period: 45s
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  db:
+  data:

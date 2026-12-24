@@ -1,0 +1,49 @@
+# Siar
+
+Penjadwal post media sosial self-hosted untuk Instagram, Threads, YouTube, TikTok, dan LinkedIn. Backend Go, frontend Vue 3, database PostgreSQL. Hasil build berupa satu binary.
+
+Konsepnya terinspirasi [Postiz](https://github.com/gitroomhq/postiz-app). Kodenya ditulis dari dokumentasi resmi tiap platform; tidak ada kode Postiz (AGPL-3.0) yang dipakai.
+
+## Menjalankan
+
+```sh
+cp .env.example .env      # isi APP_KEY: openssl rand -hex 32
+make build                # butuh Go 1.27+ dan Bun
+make db                   # PostgreSQL di port 5433
+./bin/siar                # http://localhost:8080
+```
+
+Pengguna pertama yang mendaftar menjadi pemilik. Set `DEMO=true` untuk mencoba dengan kanal tiruan tanpa kredensial.
+
+Semua lewat Docker: `docker compose --profile app up -d --build`.
+
+Pengembangan frontend: jalankan `make run` dan `make dev-web` bersamaan. Tes: `make test`.
+
+## Menyiapkan platform
+
+Redirect URI: `{PUBLIC_URL}/api/oauth/{platform}/callback`.
+
+| Platform | Daftar di | Izin | Catatan |
+|---|---|---|---|
+| Instagram | Meta for Developers, "Instagram API with Instagram Login" | `instagram_business_basic`, `instagram_business_content_publish` | Hanya akun Business/Creator |
+| Threads | Meta for Developers, Threads API | `threads_basic`, `threads_content_publish` | Sebelum disetujui, hanya untuk tester |
+| YouTube | Google Cloud, YouTube Data API v3 | `youtube.upload`, `youtube.readonly` | Kuota bawaan 100 unggahan per hari |
+| TikTok | TikTok for Developers, Login Kit + Content Posting API (Direct Post) | `user.info.basic`, `video.publish` | Sebelum lolos audit, hanya bisa posting privat |
+| LinkedIn | LinkedIn Developers | `openid`, `profile`, `w_member_social` | Halaman perusahaan butuh Community Management API dan `LINKEDIN_PAGES=true` |
+
+`PUBLIC_URL` harus HTTPS dan bisa diakses dari internet untuk Instagram, media Threads, dan foto TikTok, karena platform itu mengunduh media dari server ini. Foto TikTok juga butuh verifikasi domain di portalnya. Di laptop, pakai tunnel seperti `cloudflared`.
+
+## Cara kerja
+
+- `internal/provider`: OAuth, validasi, dan publikasi tiap platform. Menambah platform berarti mengimplementasikan interface `Provider`.
+- `internal/worker`: mengambil target jatuh tempo dari PostgreSQL (`FOR UPDATE SKIP LOCKED`) dan memanggil `Step` sampai selesai. Beberapa proses boleh berjalan bersamaan bila berbagi `DATA_DIR`.
+- `internal/store`: SQL dan migrasi, dijalankan otomatis saat start.
+- `internal/httpapi`: API JSON dan penyajian frontend.
+
+**Mencegah post ganda.** Progres disimpan sebelum setiap langkah yang tidak bisa dibatalkan. Bila koneksi putus tepat saat menerbitkan dan platform tidak menyediakan cara memeriksanya, status menjadi "Perlu dicek" dan tidak diulang otomatis. Kegagalan sementara lain diulang sampai 8 kali.
+
+**Keamanan.** Token OAuth dienkripsi AES-256-GCM dengan kunci turunan `APP_KEY`. Cadangkan `APP_KEY`: bila hilang, semua kanal harus dihubungkan ulang.
+
+## Belum ada
+
+Analitik, workspace tim, balasan/komentar, thumbnail YouTube, pembuatan konten dengan AI, dan penyimpanan S3.

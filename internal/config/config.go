@@ -1,0 +1,89 @@
+// Package config membaca konfigurasi dari environment.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+
+	"github.com/joho/godotenv"
+)
+
+type OAuthApp struct{ ID, Secret string }
+
+func (a OAuthApp) Configured() bool { return a.ID != "" && a.Secret != "" }
+
+type Config struct {
+	Addr              string
+	PublicURL         string // tanpa garis miring di akhir
+	DatabaseURL       string
+	AppKey            string
+	DataDir           string
+	AllowRegistration bool
+	Demo              bool
+	Workers           int
+	MaxUploadBytes    int64
+
+	Instagram, Threads, YouTube, TikTok, LinkedIn OAuthApp
+
+	LinkedInPages   bool
+	LinkedInVersion string
+	MetaVersion     string
+}
+
+func (c Config) Secure() bool { return strings.HasPrefix(c.PublicURL, "https://") }
+
+func Load() (Config, error) {
+	_ = godotenv.Load() // .env opsional
+	c := Config{
+		Addr:              env("ADDR", ":8080"),
+		PublicURL:         strings.TrimRight(env("PUBLIC_URL", "http://localhost:8080"), "/"),
+		DatabaseURL:       os.Getenv("DATABASE_URL"),
+		AppKey:            os.Getenv("APP_KEY"),
+		DataDir:           env("DATA_DIR", "./data"),
+		AllowRegistration: os.Getenv("ALLOW_REGISTRATION") == "true",
+		Demo:              os.Getenv("DEMO") == "true",
+		Instagram:         app("INSTAGRAM"),
+		Threads:           app("THREADS"),
+		YouTube:           app("YOUTUBE"),
+		TikTok:            app("TIKTOK"),
+		LinkedIn:          app("LINKEDIN"),
+		LinkedInPages:     os.Getenv("LINKEDIN_PAGES") == "true",
+		LinkedInVersion:   env("LINKEDIN_VERSION", "202611"),
+		MetaVersion:       env("META_VERSION", "v27.0"),
+	}
+	var errs []error
+	if c.DatabaseURL == "" {
+		errs = append(errs, errors.New("DATABASE_URL wajib diisi"))
+	}
+	if len(c.AppKey) < 32 {
+		errs = append(errs, errors.New("APP_KEY wajib diisi minimal 32 karakter (buat dengan: openssl rand -hex 32)"))
+	}
+	if u, err := url.Parse(c.PublicURL); err != nil || u.Host == "" {
+		errs = append(errs, fmt.Errorf("PUBLIC_URL tidak valid: %q", c.PublicURL))
+	}
+	var err error
+	if c.Workers, err = strconv.Atoi(env("WORKERS", "4")); err != nil || c.Workers < 1 {
+		errs = append(errs, errors.New("WORKERS harus angka >= 1"))
+	}
+	mb, err := strconv.ParseInt(env("MAX_UPLOAD_MB", "1024"), 10, 64)
+	if err != nil || mb < 1 {
+		errs = append(errs, errors.New("MAX_UPLOAD_MB harus angka >= 1"))
+	}
+	c.MaxUploadBytes = mb << 20
+	return c, errors.Join(errs...)
+}
+
+func app(prefix string) OAuthApp {
+	return OAuthApp{ID: os.Getenv(prefix + "_CLIENT_ID"), Secret: os.Getenv(prefix + "_CLIENT_SECRET")}
+}
+
+func env(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
+}
