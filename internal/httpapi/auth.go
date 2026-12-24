@@ -18,6 +18,9 @@ import (
 const (
 	cookieName = "siar_session"
 	sessionTTL = 30 * 24 * time.Hour
+	maxEmail   = 254 // batas RFC 5321
+	// Tiap kunci dibatasi panjangnya, jadi pembatas login memakai paling banyak beberapa MB.
+	maxLimiterKeys = 10_000
 )
 
 // limiter membatasi percobaan login per kunci dalam jendela 15 menit.
@@ -32,6 +35,9 @@ func (l *limiter) allow(limits map[string]int) bool {
 	defer l.mu.Unlock()
 	if time.Now().After(l.reset) {
 		l.hits, l.reset = map[string]int{}, time.Now().Add(15*time.Minute)
+	}
+	if len(l.hits) >= maxLimiterKeys { // butuh ribuan alamat berbeda; jangan biarkan memori tumbuh
+		clear(l.hits)
 	}
 	ok := true
 	for key, limit := range limits {
@@ -70,7 +76,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) error {
 	}
 	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
 	in.Name = strings.TrimSpace(in.Name)
-	if a, err := mail.ParseAddress(in.Email); err != nil || a.Address != in.Email {
+	if a, err := mail.ParseAddress(in.Email); err != nil || a.Address != in.Email || len(in.Email) > maxEmail {
 		return fail(http.StatusUnprocessableEntity, "email tidak valid")
 	}
 	if len(in.Password) < 10 || len(in.Password) > 72 { // 72 byte = batas bcrypt
@@ -106,6 +112,9 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
+	if len(in.Email) > maxEmail || len(in.Password) > 72 {
+		return fail(http.StatusUnauthorized, "email atau kata sandi salah")
+	}
 	if !s.logins.allow(map[string]int{"ip:" + clientIP(r): 50, "mail:" + in.Email: 10}) {
 		return fail(http.StatusTooManyRequests, "terlalu banyak percobaan; coba lagi dalam 15 menit")
 	}
