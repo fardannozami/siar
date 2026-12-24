@@ -6,11 +6,10 @@ defineProps<{ status: Status }>()
 <template><span class="tag" :class="status">{{ statusLabel[status] }}</span></template>
 
 <style scoped>
-.tag { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; font-weight: 600; white-space: nowrap; color: var(--muted); }
-.tag::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.scheduled { color: var(--brand); }
-.publishing, .uncertain { color: var(--warn); }
-.published { color: var(--good); }
-.failed { color: var(--bad); }
-.draft::before { background: none; border: 1.5px solid currentColor; }
+.tag { display: inline-block; height: var(--badge); padding: 0 8px; border-radius: 99px; background: var(--control); color: var(--ink-11); box-shadow: var(--shadow-button); font-size: var(--badge-text, 12px); line-height: var(--badge); white-space: nowrap; }
+.publishing { background: var(--blue-3); color: var(--blue-11); box-shadow: var(--shadow-badge); }
+.uncertain { background: var(--amber-3); color: var(--amber-11); box-shadow: var(--shadow-badge); }
+.published { background: var(--green-3); color: var(--green-11); box-shadow: var(--shadow-badge); }
+.failed { background: var(--red-3); color: var(--red-11); box-shadow: var(--shadow-badge); }
+@media (max-width: 767px) { .tag { --badge-text: 14px; } }
 </style>

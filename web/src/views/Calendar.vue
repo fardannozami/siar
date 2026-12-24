@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import Icon from '../components/Icon.vue'
+import MonthPicker from '../components/MonthPicker.vue'
 import PlatformBadge from '../components/PlatformBadge.vue'
+import PostRow from '../components/PostRow.vue'
 import StatusTag from '../components/StatusTag.vue'
 import { api, dayKey, editable, message, postStatus, statusLabel, time, type Post } from '../api'
 
@@ -24,6 +27,14 @@ const title = computed(() => month.value.toLocaleDateString('id-ID', { month: 'l
 const today = dayKey(now)
 const past = (d: Date) => dayKey(d) < today
 
+const dayName = (d: Date) => d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })
+
+// Tampilan HP: daftar post untuk satu hari terpilih.
+const startOf = (m: Date) => (dayKey(m).slice(0, 7) === today.slice(0, 7) ? today : dayKey(m))
+const picked = ref(today)
+const day = computed(() => new Date(`${picked.value}T00:00`))
+const dayPosts = computed(() => byDay.value.get(picked.value) ?? [])
+
 let seq = 0
 async function load() {
   const id = ++seq
@@ -39,7 +50,11 @@ let timer = 0
 onMounted(() => { load(); timer = window.setInterval(() => !dragging.value && load(), 15000) })
 onUnmounted(() => clearInterval(timer))
 
-const shift = (n: number) => { month.value = new Date(month.value.getFullYear(), month.value.getMonth() + n, 1) }
+function show(m: Date) {
+  month.value = m
+  picked.value = startOf(m)
+}
+const shift = (n: number) => show(new Date(month.value.getFullYear(), month.value.getMonth() + n, 1))
 
 async function drop(d: Date) {
   const p = dragging.value
@@ -58,61 +73,77 @@ async function drop(d: Date) {
 
 <template>
   <header class="head">
-    <h1 class="month">{{ title }}</h1>
+    <h1>{{ title }}</h1>
     <div class="row">
-      <button class="btn" aria-label="Bulan sebelumnya" @click="shift(-1)">←</button>
-      <button class="btn" @click="month = new Date(now.getFullYear(), now.getMonth(), 1)">Hari ini</button>
-      <button class="btn" aria-label="Bulan berikutnya" @click="shift(1)">→</button>
+      <button class="btn pill icon" aria-label="Bulan sebelumnya" @click="shift(-1)"><Icon name="prev" /></button>
+      <button class="btn pill" @click="show(new Date(now.getFullYear(), now.getMonth(), 1))">Hari ini</button>
+      <button class="btn pill icon" aria-label="Bulan berikutnya" @click="shift(1)"><Icon name="next" /></button>
     </div>
   </header>
   <p v-if="error" class="notice" role="alert">{{ error }}</p>
+
+  <div class="phone">
+    <MonthPicker v-model="picked" :days="days" :month="month" :by-day="byDay" :today="today" />
+    <section :aria-busy="loading">
+      <div class="head dayhead">
+        <h2>{{ dayName(day) }}</h2>
+        <RouterLink v-if="!past(day)" class="btn pill" :to="`/compose?date=${picked}`" :aria-label="`Tulis post untuk ${dayName(day)}`"><Icon name="plus" />Tambah</RouterLink>
+      </div>
+      <div v-if="dayPosts.length" class="card rows"><PostRow v-for="p in dayPosts" :key="p.id" :post="p" /></div>
+      <div v-else-if="!loading" class="empty"><Icon name="calendar" :size="24" />
+        <strong>Tidak ada post</strong><span v-if="!past(day)">Ketuk Tambah untuk mengisi hari ini.</span></div>
+    </section>
+  </div>
+
   <div class="grid" :aria-busy="loading">
-    <div v-for="n in ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']" :key="n" class="dow">{{ n }}</div>
+    <div v-for="n in ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']" :key="n" class="dow">{{ n }}</div>
     <section v-for="d in days" :key="dayKey(d)" class="day"
-      :class="{ out: d.getMonth() !== month.getMonth(), today: dayKey(d) === today, over: over === dayKey(d), empty: !byDay.has(dayKey(d)) }"
+      :class="{ out: d.getMonth() !== month.getMonth(), today: dayKey(d) === today, over: over === dayKey(d) }"
       @dragover="!past(d) && ($event.preventDefault(), over = dayKey(d))" @dragleave="over = ''" @drop.prevent="drop(d)">
-      <div class="num">
-        <time :datetime="dayKey(d)"><span class="wd">{{ d.toLocaleDateString('id-ID', { weekday: 'long' }) }} </span>{{ d.getDate() }}</time>
-        <RouterLink v-if="!past(d)" class="add" :to="`/compose?date=${dayKey(d)}`" :aria-label="`Tulis post untuk ${dayKey(d)}`">+</RouterLink>
+      <div class="top">
+        <time class="num" :datetime="dayKey(d)">{{ d.getDate() }}</time>
+        <RouterLink v-if="!past(d)" class="add" :to="`/compose?date=${dayKey(d)}`" :aria-label="`Tulis post untuk ${dayName(d)}`"><Icon name="plus" /></RouterLink>
       </div>
       <RouterLink v-for="p in byDay.get(dayKey(d))" :key="p.id" :to="`/posts/${p.id}`" class="chip" :class="postStatus(p)" :title="statusLabel[postStatus(p)]"
         :draggable="editable(p)" @dragstart="dragging = p" @dragend="dragging = null; over = ''">
-        <span class="meta"><time>{{ time(p.scheduled_at) }}</time><PlatformBadge v-for="t in p.targets" :id="t.provider" :key="t.id" /></span>
+        <span class="meta"><time class="num">{{ time(p.scheduled_at) }}</time><PlatformBadge v-for="t in p.targets" :id="t.provider" :key="t.id" /></span>
         <span class="text">{{ p.content || p.media[0]?.filename || 'Tanpa teks' }}</span>
         <StatusTag v-if="postStatus(p) !== 'scheduled'" :status="postStatus(p)" />
       </RouterLink>
     </section>
   </div>
-  <p v-if="!loading && !posts.length && !error" class="muted hint">Belum ada post di bulan ini. Klik + pada sebuah tanggal untuk mulai menulis.</p>
 </template>
 
 <style scoped>
-.month::first-letter { text-transform: uppercase; }
-.notice { margin-bottom: 1rem; }
-.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.dow { background: var(--sunk); padding: 0.4rem 0.6rem; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
-.day { background: var(--panel); min-height: 118px; padding: 0.4rem; display: grid; gap: 0.35rem; align-content: start; }
-.day.out { background: var(--bg); }
-.day.out .num { opacity: 0.55; }
-.day.over { box-shadow: inset 0 0 0 2px var(--signal); }
-.num { display: flex; justify-content: space-between; align-items: center; min-height: 26px; font-variant-numeric: tabular-nums; font-size: 0.88rem; padding-left: 0.2rem; }
-.today .num time { font-weight: 800; color: var(--signal); }
-.wd { display: none; }
-.add { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; text-decoration: none; color: var(--muted); }
-.add:hover { background: var(--sunk); color: var(--ink); }
-.chip { display: grid; gap: 0.2rem; padding: 0.35rem 0.45rem; border-radius: 6px; background: var(--sunk); text-decoration: none; font-size: 0.82rem; }
+.notice { margin-bottom: 20px; }
+.phone { display: none; }
+.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5px; background: var(--line); border: .5px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow-table); overflow: hidden; }
+.dow { padding: 8px 12px; background: var(--card); color: var(--ink-11); }
+.day { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-height: 112px; padding: 6px; background: var(--card); }
+.day.out { background: var(--ink-2); }
+.day.over { background: var(--ink-3); }
+.top { display: flex; justify-content: space-between; align-items: center; height: 24px; }
+.top time { display: grid; place-items: center; min-width: 24px; height: 24px; border-radius: 99px; color: var(--ink-11); }
+.out .top time { color: var(--ink-10); }
+.today .top time { background: var(--ink-12); color: var(--ink-1); }
+.add { display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--r); color: var(--ink-10); transition: background-color .15s var(--ease), scale .15s var(--ease); }
+.add:hover { background: var(--ink-3); color: var(--ink-12); }
+.add:active { scale: .92; }
+.chip { display: grid; justify-items: start; gap: 4px; padding: 8px; border-radius: var(--r); background: var(--chip, var(--card)); box-shadow: var(--shadow-button); font-size: 12px; line-height: 16px; text-decoration: none; transition: background-color .15s var(--ease), scale .15s var(--ease); }
+.chip:hover { background: var(--ink-2); }
+.chip:active { scale: .99; }
 .chip[draggable='true'] { cursor: grab; }
-.chip.failed, .chip.uncertain { box-shadow: inset 0 0 0 1px var(--bad); }
-.chip.draft { background: none; box-shadow: inset 0 0 0 1px var(--line); }
-.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; }
-.meta time { font-variant-numeric: tabular-nums; font-weight: 700; margin-right: 0.15rem; }
-.text { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-.hint { margin-top: 1rem; }
-@media (max-width: 760px) {
-  .grid { grid-template-columns: minmax(0, 1fr); }
-  .dow, .day.out, .day.empty:not(.today) { display: none; }
-  .day { min-height: 0; }
-  .wd { display: inline; margin-right: 0.35ch; }
-  .add { width: 40px; height: 40px; }
+.chip.draft { background: var(--ink-2); box-shadow: none; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--ink-11); }
+.meta time { margin-right: 2px; }
+.text { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+/* Layar 1x tidak bisa menggambar 0.5px secara merata. */
+@media (max-resolution: 1.49dppx) { .grid { gap: 1px; border-width: 1px; } }
+@media (prefers-color-scheme: dark) { .day.out { background: var(--ink-1); } .chip { --chip: var(--ink-4); } .chip:hover { background: var(--ink-5); } .chip.draft { background: var(--ink-3); } .grid { --shadow-button: 0 0 0 .5px var(--ink-7), 0 1px 2px 0 rgb(0 0 0 / .5); --control: var(--ink-5); } }
+@media (max-width: 767px) {
+  .grid { display: none; }
+  .phone { display: block; }
+  .head { margin-bottom: 12px; }
+  .dayhead { margin: 20px 0 12px; }
 }
 </style>

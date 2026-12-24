@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
 import { api, session, type User } from './api'
+import '@fontsource-variable/inter/wght.css'
 import './styles.css'
 
 const router = createRouter({

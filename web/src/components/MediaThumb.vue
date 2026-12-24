@@ -9,5 +9,5 @@ defineProps<{ media: Media; controls?: boolean }>()
 </template>
 
 <style scoped>
-img, video { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--sunk); }
+img, video { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--ink-3); }
 </style>

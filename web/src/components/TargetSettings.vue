@@ -90,4 +90,7 @@ const setTags = (e: Event) => { s.value.tags = (e.target as HTMLInputElement).va
   </div>
 </template>
 
-<style scoped>.indent { padding-left: 1.4rem; }</style>
+<style scoped>
+.stack { gap: 12px; }
+.indent { padding-left: 28px; }
+</style>

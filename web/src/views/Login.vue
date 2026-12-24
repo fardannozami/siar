@@ -29,8 +29,8 @@ async function submit() {
 
 <template>
   <main class="login">
-    <form class="panel stack" @submit.prevent="submit">
-      <img src="/icon.svg" alt="" width="44" height="44" />
+    <form class="stack" @submit.prevent="submit">
+      <img src="/icon.svg" alt="" width="40" height="40" />
       <div>
         <h1>{{ registering ? 'Buat akun Siar' : 'Masuk ke Siar' }}</h1>
         <p class="muted">{{ setup.first_run ? 'Akun pertama ini menjadi pemilik server.' : 'Jadwalkan sekali, terbit di semua kanal.' }}</p>
@@ -41,12 +41,19 @@ async function submit() {
         <span v-if="registering" class="muted small">Minimal 10 karakter</span></label>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <button class="btn primary" :disabled="busy">{{ registering ? 'Buat akun' : 'Masuk' }}</button>
-      <button v-if="setup.registration && !setup.first_run" type="button" class="link" @click="registering = !registering">{{ registering ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar' }}</button>
+      <button v-if="setup.registration && !setup.first_run" type="button" class="btn" @click="registering = !registering">{{ registering ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar' }}</button>
     </form>
   </main>
 </template>
 
 <style scoped>
-.login { min-height: 100dvh; display: grid; place-items: center; margin: auto; }
-form { width: min(390px, 100%); padding: 1.8rem; }
+.login { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
+form { width: min(400px, 100%); padding: 32px; border-radius: var(--r-card); background: var(--card); box-shadow: var(--shadow-card); }
+img { border-radius: 9px; }
+h1 { margin-bottom: 4px; }
+.btn { width: 100%; }
+@media (max-width: 767px) {
+  .login { place-items: start stretch; padding-top: calc(48px + env(safe-area-inset-top)); background: var(--surface); }
+  form { width: 100%; padding: 0; background: none; box-shadow: none; }
+}
 </style>
