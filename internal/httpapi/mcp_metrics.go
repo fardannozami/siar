@@ -20,20 +20,20 @@ import (
 const settleTime = 48 * time.Hour
 
 var postMetricNames = []string{"views", "reach", "likes", "comments", "saves", "shares", "interactions", "engagement_rate",
-	"avg_watch_seconds", "total_watch_seconds", "skip_rate", "follows", "profile_visits", "reposts", "quotes", "avg_view_percent"}
+	"avg_watch_seconds", "total_watch_seconds", "skip_rate", "follows", "profile_visits", "reposts", "quotes", "avg_view_percent", "clicks"}
 
-var postFormats = []string{"reel", "feed", "thread", "video"}
+var postFormats = []string{"reel", "feed", "thread", "video", "post"}
 
 type (
 	measuredView struct {
 		ID        string             `json:"media_id"`
-		Format    string             `json:"format" jsonschema:"Instagram: reel atau feed (foto dan carousel); Threads: thread; YouTube (termasuk Shorts) dan TikTok: video"`
+		Format    string             `json:"format" jsonschema:"Instagram: reel atau feed (foto dan carousel); Threads: thread; YouTube (termasuk Shorts) dan TikTok: video; LinkedIn: post"`
 		Caption   string             `json:"caption"`
 		URL       string             `json:"url,omitempty"`
 		CreatedAt string             `json:"created_at"`
 		Weekday   string             `json:"weekday"`
 		Fresh     bool               `json:"fresh,omitempty" jsonschema:"true bila umurnya di bawah 48 jam; angkanya masih naik dan belum adil dibandingkan"`
-		Metrics   provider.Metrics   `json:"metrics" jsonschema:"angka sejak terbit. engagement_rate = interactions dibagi reach (atau dibagi views di platform yang tidak memberi reach), dalam persen; jangan membandingkannya antarplatform; skip_rate = persen penonton yang melewati 3 detik pertama reel, makin kecil makin baik; avg_view_percent = rata-rata bagian video yang ditonton. Metrik yang tidak ada berarti tidak disediakan untuk jenis post itu, bukan nol"`
+		Metrics   provider.Metrics   `json:"metrics" jsonschema:"angka sejak terbit. di LinkedIn, interactions termasuk klik. engagement_rate = interactions dibagi reach (atau dibagi views di platform yang tidak memberi reach), dalam persen; jangan membandingkannya antarplatform; skip_rate = persen penonton yang melewati 3 detik pertama reel, makin kecil makin baik; avg_view_percent = rata-rata bagian video yang ditonton. Metrik yang tidak ada berarti tidak disediakan untuk jenis post itu, bukan nol"`
 		VsTypical map[string]float64 `json:"vs_typical,omitempty" jsonschema:"nilai dibagi median post sejenis di akun ini; 2 = dua kali biasanya, 0.5 = setengahnya"`
 	}
 	typicalView struct {
@@ -50,9 +50,9 @@ type (
 	}
 	compareIn struct {
 		ChannelID string `json:"channel_id"`
-		Metric    string `json:"metric,omitempty" jsonschema:"dasar urutan: views (bawaan), reach, likes, comments, saves, shares, interactions, engagement_rate, avg_watch_seconds, total_watch_seconds, skip_rate, follows, profile_visits, reposts, quotes, atau avg_view_percent. Yang tersedia berbeda per platform"`
+		Metric    string `json:"metric,omitempty" jsonschema:"dasar urutan: views (bawaan), reach, likes, comments, saves, shares, interactions, engagement_rate, avg_watch_seconds, total_watch_seconds, skip_rate, follows, profile_visits, reposts, quotes, avg_view_percent, atau clicks. Yang tersedia berbeda per platform"`
 		Order     string `json:"order,omitempty" jsonschema:"desc (bawaan) atau asc"`
-		Format    string `json:"format,omitempty" jsonschema:"reel, feed, thread, atau video; kosong = semua"`
+		Format    string `json:"format,omitempty" jsonschema:"reel, feed, thread, video, atau post; kosong = semua"`
 		Since     string `json:"since,omitempty" jsonschema:"RFC 3339; hanya post sejak waktu ini"`
 		Limit     int    `json:"limit,omitempty" jsonschema:"bawaan 20, maksimal 50"`
 	}
