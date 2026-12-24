@@ -227,6 +227,9 @@ func (w *Worker) compose(ctx context.Context, c store.ReplyChannel, writer *ai.C
 		var p store.Persona
 		if p, err = PersonaFor(ctx, w.Store, writer, r, t, c.ID, c.Username); err == nil {
 			cm := ai.Comment{Author: j.Author, Text: j.Comment}
+			if strings.Contains(cm.Author, ":") { // URN, bukan nama
+				cm.Author = ""
+			}
 			for _, m := range recent {
 				if m.ID == j.MediaID {
 					cm.Caption = m.Caption

@@ -32,10 +32,12 @@ func (*LinkedIn) ID() string                   { return "linkedin" }
 func (*LinkedIn) Name() string                 { return "LinkedIn" }
 func (*LinkedIn) RefreshBefore() time.Duration { return 3 * 24 * time.Hour }
 
-func (p *LinkedIn) AuthURL(state string) string {
+func (p *LinkedIn) AuthURL(state string) string { return p.authURL(state) }
+
+func (p *LinkedIn) authURL(state string, pageScopes ...string) string {
 	scope := "openid profile w_member_social"
 	if p.Pages {
-		scope += " r_organization_admin w_organization_social"
+		scope += " " + strings.Join(append([]string{"r_organization_admin", "w_organization_social"}, pageScopes...), " ")
 	}
 	return p.AuthBase + "/oauth/v2/authorization?" + url.Values{
 		"client_id": {p.ClientID}, "redirect_uri": {p.Redirect}, "response_type": {"code"}, "scope": {scope}, "state": {state},

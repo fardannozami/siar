@@ -37,6 +37,7 @@ async function toggle(r: AutoReply) {
 }
 const title = (r: AutoReply) => r.match === 'any' ? 'Semua komentar' : r.keywords.join(', ')
 const actions = (r: AutoReply) => [r.ai ? 'Balas dengan AI' : r.comment_replies.length && 'Balas komentar', r.dm_text && 'Kirim DM'].filter(Boolean).join(' dan ').replace('dan Kirim', 'dan kirim')
+const who = (l: ReplyLog) => l.author.startsWith('urn:') ? 'Pengguna LinkedIn' : l.author || 'Tanpa nama'
 function result(l: ReplyLog): string {
   if (l.status === 'sending') return 'Sedang dikirim…'
   if (l.status === 'skipped') return 'Dilewati AI'
@@ -56,7 +57,7 @@ function result(l: ReplyLog): string {
     <template v-else>
       <p v-for="c in troubled" :key="c.id" class="notice" role="alert">{{ c.name }}: {{ c.reply_error }}</p>
 
-      <div v-if="!usable.length" class="empty"><Icon name="reply" :size="24" /><strong>Hubungkan akun dulu</strong><span>Balasan otomatis bekerja untuk Instagram (akun Business atau Creator), Threads, dan YouTube.</span><RouterLink to="/channels" class="btn go">Buka Kanal</RouterLink></div>
+      <div v-if="!usable.length" class="empty"><Icon name="reply" :size="24" /><strong>Hubungkan akun dulu</strong><span>Balasan otomatis bekerja untuk Instagram (akun Business atau Creator), Threads, YouTube, dan halaman perusahaan LinkedIn.</span><RouterLink to="/channels" class="btn go">Buka Kanal</RouterLink></div>
       <section v-if="locked.length" class="card pad stack">
         <div><h2>Beri izin membaca komentar</h2><p class="muted">Siar perlu izin tambahan untuk membaca dan membalas komentar{{ locked.some((c) => c.dm) ? ', serta mengirim DM di Instagram' : '' }}. Izin untuk menerbitkan post tidak berubah.</p></div>
         <a v-for="c in locked" :key="c.id" class="btn" :class="{ primary: !ready.length }" :href="`/api/oauth/${c.provider}/start?replies=1${c.metrics === 'ready' ? '&metrics=1' : ''}`" @click="remember"><PlatformBadge :id="c.provider" />Izinkan @{{ c.username || c.name }}</a>
@@ -82,14 +83,14 @@ function result(l: ReplyLog): string {
         <h2>Riwayat</h2>
         <div class="card rows">
           <div v-for="l in log" :key="l.id" class="entry">
-            <div class="line"><span class="who">{{ l.author || 'Tanpa nama' }}</span><span class="muted small num">{{ shortDay(new Date(l.created_at)) }}, {{ time(l.created_at) }}</span></div>
+            <div class="line"><span class="who">{{ who(l) }}</span><span class="muted small num">{{ shortDay(new Date(l.created_at)) }}, {{ time(l.created_at) }}</span></div>
             <p class="said">{{ l.comment }}</p>
             <p v-if="l.replied && l.reply_text" class="answer">{{ l.reply_text }}</p>
             <p class="small" :class="['failed', 'uncertain'].includes(l.status) ? 'error' : 'muted'">{{ result(l) }}<template v-if="l.error">. {{ l.error }}</template></p>
           </div>
         </div>
       </section>
-      <p v-if="ready.length" class="muted small foot">Komentar diperiksa sekitar sekali semenit di Instagram dan tiap beberapa menit di platform lain. Tiap orang dibalas sekali per post untuk satu aturan.</p>
+      <p v-if="ready.length" class="muted small foot">Komentar diperiksa sekitar sekali semenit di Instagram dan tiap 5 menit sampai 1 jam di platform lain. Tiap orang dibalas sekali per post untuk satu aturan.</p>
     </template>
   </div>
 </template>
