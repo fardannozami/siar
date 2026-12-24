@@ -89,7 +89,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) error {
 	if !s.logins.allow(map[string]int{"reg:" + s.clientIP(r): 10}) {
 		return fail(http.StatusTooManyRequests, "terlalu banyak percobaan; coba lagi nanti")
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), 12)
+	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcryptCost)
 	if err != nil {
 		return err
 	}
@@ -105,7 +105,10 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) error {
 	return s.startSession(w, r, u)
 }
 
-var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("siar-dummy-password"), 12)
+var (
+	bcryptCost   = 12 // diturunkan hanya di tes
+	dummyHash, _ = bcrypt.GenerateFromPassword([]byte("siar-dummy-password"), bcryptCost)
+)
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 	var in credentials

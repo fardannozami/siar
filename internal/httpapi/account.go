@@ -35,7 +35,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, u store.
 	if bcrypt.CompareHashAndPassword([]byte(old), []byte(in.Current)) != nil {
 		return fail(http.StatusUnprocessableEntity, "kata sandi saat ini salah") // bukan 401: sesinya masih sah
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(in.New), 12)
+	hash, err := bcrypt.GenerateFromPassword([]byte(in.New), bcryptCost)
 	if err != nil {
 		return err
 	}
