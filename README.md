@@ -61,6 +61,7 @@ Akun yang sudah ada dihubungkan dari halaman Akun dengan kata sandi. Email yang 
 |---|---|---|---|
 | Instagram | 1 menit | Ya, sekali per orang dalam 7 hari sejak komentarnya | `instagram_business_manage_comments`, `instagram_business_manage_messages` |
 | Threads | 5 menit | Tidak ada API-nya | `threads_read_replies`, `threads_manage_replies` |
+| YouTube | 5 menit | Tidak ada API-nya | `youtube.force-ssl` |
 
 **Balasan AI.** Aturan bisa menyerahkan isi balasan komentar ke AI. Tiap pengguna memasukkan kunci API-nya sendiri di Balas otomatis > Balasan AI: Google Gemini, Groq, OpenRouter, Mistral, Claude, OpenAI, atau layanan lain yang kompatibel dengan OpenAI. Kunci dienkripsi dan tidak pernah dikirim kembali ke browser. Alamat di jaringan server (mis. Ollama) butuh `AI_ALLOW_LOCAL=true`. Persona bawaan tiap kanal dipelajari dari balasan komentar, DM, dan caption yang ditulis pemilik akun, lalu bisa diedit bebas. Kiriman otomatis Siar tidak ikut dipelajari. Dari DM, hanya pesan pemilik akun yang dipakai: pesan lawan bicara tidak dikirim, pesan berisi nomor, surel, tautan, atau sandi dibuang, dan isinya tidak disimpan maupun dijadikan contoh balasan. Persona, contoh balasan, dan info yang boleh dijawab bisa diubah serta dicoba di halaman yang sama. AI melewati spam, hinaan, dan pertanyaan yang tidak bisa dijawabnya. Balasan yang memuat tautan atau akun yang tidak ada di persona, info, atau caption tidak dikirim. Batasnya 200 komentar per kanal dalam 24 jam. Isi komentar, nama penulis, caption, dan contoh balasan dikirim ke layanan yang dipilih; paket gratis Gemini memakainya untuk melatih produk Google.
 
@@ -72,4 +73,4 @@ Alatnya: `list_channels`, `list_media`, `request_media_upload`, `list_posts`, `g
 
 ## Belum ada
 
-Halaman analitik di web, metrik YouTube, TikTok, dan LinkedIn, workspace tim, balasan komentar di YouTube, TikTok, dan LinkedIn, thumbnail YouTube, pembuatan konten dengan AI, dan penyimpanan S3.
+Halaman analitik di web, metrik YouTube, TikTok, dan LinkedIn, workspace tim, balasan komentar di LinkedIn, thumbnail YouTube, pembuatan konten dengan AI, dan penyimpanan S3.

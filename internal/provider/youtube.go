@@ -34,10 +34,13 @@ func (*YouTube) ID() string                   { return "youtube" }
 func (*YouTube) Name() string                 { return "YouTube" }
 func (*YouTube) RefreshBefore() time.Duration { return 10 * time.Minute }
 
-func (p *YouTube) AuthURL(state string) string {
+func (p *YouTube) AuthURL(state string) string { return p.authURL(state) }
+
+func (p *YouTube) authURL(state string, extra ...string) string {
+	scopes := append([]string{"https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"}, extra...)
 	return p.AuthURLBase + "?" + url.Values{
 		"client_id": {p.ClientID}, "redirect_uri": {p.Redirect}, "response_type": {"code"},
-		"scope":       {"https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly"},
+		"scope":       {strings.Join(scopes, " ")},
 		"access_type": {"offline"}, "prompt": {"consent"}, "state": {state},
 	}.Encode()
 }
@@ -47,10 +50,12 @@ type oauthToken struct {
 	Refresh string `json:"refresh_token"`
 	Expires int64  `json:"expires_in"`
 	OpenID  string `json:"open_id"`
+	Scope   string `json:"scope"` // dipisah spasi atau koma, tergantung platform
 }
 
 func (t oauthToken) token() Token {
-	return Token{Access: t.Access, Refresh: t.Refresh, ExpiresAt: expiry(t.Expires), Subject: t.OpenID}
+	scopes := strings.FieldsFunc(t.Scope, func(r rune) bool { return r == ' ' || r == ',' })
+	return Token{Access: t.Access, Refresh: t.Refresh, ExpiresAt: expiry(t.Expires), Subject: t.OpenID, Scopes: strings.Join(scopes, ",")}
 }
 
 func (p *YouTube) token(ctx context.Context, form url.Values) (Token, error) {
