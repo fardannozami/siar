@@ -78,6 +78,15 @@ func (s *Server) Handler() http.Handler {
 
 	auth("GET /api/channels/{id}/media", s.channelMedia)
 
+	auth("GET /api/ai", s.getAI)
+	auth("PUT /api/ai", s.saveAI)
+	auth("DELETE /api/ai", s.deleteAI)
+	auth("GET /api/ai/models", s.aiModels)
+	auth("GET /api/channels/{id}/persona", s.getPersona)
+	auth("PUT /api/channels/{id}/persona", s.savePersona)
+	auth("POST /api/channels/{id}/persona/learn", s.learnPersona)
+	auth("POST /api/channels/{id}/persona/try", s.tryPersona)
+
 	auth("GET /api/auto-replies", s.listReplies)
 	auth("GET /api/auto-replies/log", s.replyLog)
 	auth("POST /api/auto-replies", s.saveReply)

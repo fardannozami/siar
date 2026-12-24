@@ -66,7 +66,7 @@ func run() error {
 		}
 	}()
 
-	w := &worker.Worker{Store: st, Library: lib, Providers: reg, Slots: cfg.Workers, Interval: 2 * time.Second, ReplyInterval: time.Minute}
+	w := &worker.Worker{Store: st, Library: lib, Providers: reg, Slots: cfg.Workers, Interval: 2 * time.Second, ReplyInterval: time.Minute, AILocal: cfg.AILocal}
 	w.Run(ctx) // kembali setelah sinyal berhenti dan pekerjaan aktif selesai
 
 	sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

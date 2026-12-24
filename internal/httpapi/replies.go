@@ -85,6 +85,9 @@ const (
 func (s *Server) saveRule(ctx context.Context, u store.User, in store.AutoReply) (store.AutoReply, error) {
 	in.Keywords, in.CommentReplies = clean(in.Keywords), clean(in.CommentReplies)
 	in.DMText = strings.TrimSpace(in.DMText)
+	if in.AI { // teksnya ditulis per komentar
+		in.CommentReplies = []string{}
+	}
 	if in.Match == "any" {
 		in.Keywords = []string{}
 	}
@@ -103,7 +106,7 @@ func (s *Server) saveRule(ctx context.Context, u store.User, in store.AutoReply)
 		msg = "isi minimal satu kata kunci"
 	case len(in.Keywords) > 30 || slices.ContainsFunc(in.Keywords, long(100)):
 		msg = "maksimal 30 kata kunci, masing-masing 100 karakter"
-	case len(in.CommentReplies) == 0 && in.DMText == "":
+	case len(in.CommentReplies) == 0 && in.DMText == "" && !in.AI:
 		msg = "isi balasan komentar, DM, atau keduanya"
 	case len(in.CommentReplies) > 20 || slices.ContainsFunc(in.CommentReplies, long(maxReply)):
 		msg = "maksimal 20 variasi balasan, masing-masing 1.000 karakter"
@@ -122,6 +125,11 @@ func (s *Server) saveRule(ctx context.Context, u store.User, in store.AutoReply)
 	_, rep, ok := s.replier(c.Provider)
 	if !ok {
 		return in, fail(http.StatusUnprocessableEntity, "platform ini belum mendukung balasan otomatis")
+	}
+	if in.AI && in.Enabled {
+		if _, err := s.writer(ctx, u); err != nil {
+			return in, err
+		}
 	}
 	if in.Enabled && !rep.CanReply(c.Scopes) {
 		return in, fail(http.StatusUnprocessableEntity, "akun ini belum memberi izin membaca komentar dan mengirim pesan")

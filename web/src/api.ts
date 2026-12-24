@@ -13,11 +13,16 @@ export interface Channel {
 }
 export interface AutoReply {
   id: string; channel_id: string; match: 'word' | 'exact' | 'any'; keywords: string[]; media_id: string; media_label: string
-  comment_replies: string[]; dm_text: string; enabled: boolean
+  comment_replies: string[]; dm_text: string; ai: boolean; enabled: boolean
 }
 export interface ReplyLog {
-  id: string; channel_id: string; author: string; comment: string; status: 'sending' | 'retry' | 'sent' | 'failed' | 'uncertain'
+  id: string; channel_id: string; author: string; comment: string; reply_text: string; ai: boolean
+  status: 'sending' | 'retry' | 'sent' | 'failed' | 'uncertain' | 'skipped'
   replied: boolean; dm_sent: boolean; error: string; created_at: string
+}
+export interface Persona {
+  custom: boolean; persona: string; facts: string; pasted: string[]; learned: string; examples: { comment: string; reply: string }[]
+  source: '' | 'replies' | 'captions' | 'none'; learned_at: string | null; ready: boolean
 }
 export interface PlatformPost { id: string; caption: string; thumbnail: string; url: string; comments: number; created_at: string }
 export interface Media {

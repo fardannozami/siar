@@ -11,6 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/fardannozami/siar/internal/ai"
 	"github.com/fardannozami/siar/internal/provider"
 	"github.com/fardannozami/siar/internal/store"
 )
@@ -21,7 +22,11 @@ const (
 	maxReplyAttempts   = 5
 	// DM ke penulis komentar hanya diterima dalam 7 hari.
 	ReplyWindow = 7*24*time.Hour - time.Hour
-	fullSweep   = 30 // tiap sekian putaran, semua post diperiksa walau jumlah komentarnya tetap
+	// Pagar biaya: banjir komentar tidak boleh menghabiskan saldo AI.
+	maxAIPerDay = 200
+	// Jedanya bertambah semenit tiap kali, jadi 50 kali kira-kira sehari: cukup sampai kuota harian pulih.
+	maxQuotaAttempts = 50
+	fullSweep        = 30 // tiap sekian putaran, semua post diperiksa walau jumlah komentarnya tetap
 )
 
 // replyState mengingat hasil putaran sebelumnya agar panggilan API hemat.
@@ -95,16 +100,6 @@ func (w *Worker) checkComments(ctx context.Context, c store.ReplyChannel, st rep
 	if err != nil {
 		return err
 	}
-	budget := maxRepliesPerCheck
-	retries, err := w.Store.ClaimReplyRetries(ctx, c.ID, budget)
-	if err != nil {
-		return err
-	}
-	for _, j := range retries {
-		SendReply(ctx, w.Store, r, token, c.AccountID, j, true)
-		budget--
-	}
-
 	recent, err := r.RecentMedia(ctx, token)
 	if err != nil {
 		return err
@@ -114,6 +109,31 @@ func (w *Worker) checkComments(ctx context.Context, c store.ReplyChannel, st rep
 			recent = append(recent, provider.MediaItem{ID: rule.MediaID, Comments: -1})
 		}
 	}
+	writer, err := Writer(ctx, w.Store, c.UserID, w.AILocal)
+	if err != nil {
+		return err
+	}
+	send := func(j store.ReplyJob) {
+		if w.compose(ctx, c, writer, r, token, recent, &j) {
+			SendReply(ctx, w.Store, r, token, c.AccountID, j, true)
+		}
+	}
+
+	budget := maxRepliesPerCheck
+	retries, err := w.Store.ClaimReplyRetries(ctx, c.ID, budget)
+	if err != nil {
+		return err
+	}
+	for _, j := range retries {
+		send(j)
+		budget--
+	}
+
+	used, err := w.Store.AIRepliesToday(ctx, c.ID)
+	if err != nil {
+		return err
+	}
+	aiLeft, blocked := maxAIPerDay-used, ""
 	var failed error
 	readable := false
 	for _, m := range recent {
@@ -150,6 +170,13 @@ func (w *Worker) checkComments(ctx context.Context, c store.ReplyChannel, st rep
 				done = false
 				break
 			}
+			if rule.AI && (writer == nil || aiLeft <= 0) { // dibiarkan tanpa dicatat supaya bisa dibalas nanti
+				blocked, done = fmt.Sprintf("Batas %d balasan AI per hari tercapai. Komentar lain dibalas setelah kuotanya tersedia lagi.", maxAIPerDay), false
+				if writer == nil {
+					blocked = "Balasan AI belum bisa dipakai karena layanan AI-nya belum diatur. Buka Balasan AI untuk mengisinya."
+				}
+				continue
+			}
 			author := cm.Username
 			if author == "" {
 				author = cm.UserID
@@ -161,7 +188,10 @@ func (w *Worker) checkComments(ctx context.Context, c store.ReplyChannel, st rep
 			if err != nil {
 				return err
 			}
-			SendReply(ctx, w.Store, r, token, c.AccountID, j, true)
+			if rule.AI {
+				aiLeft--
+			}
+			send(j)
 			budget--
 		}
 		if done {
@@ -171,7 +201,55 @@ func (w *Worker) checkComments(ctx context.Context, c store.ReplyChannel, st rep
 	if readable { // komentar terbaca, jadi yang kosong hanya disaring atau dihapus
 		delete(st.notes, c.ID)
 	}
+	if blocked != "" {
+		st.notes[c.ID] = blocked
+	}
 	return failed
+}
+
+// compose meminta AI menulis balasan untuk j. Hasil false berarti tidak ada yang
+// perlu dikirim sekarang dan statusnya sudah dicatat.
+func (w *Worker) compose(ctx context.Context, c store.ReplyChannel, writer *ai.Client, r provider.Replier, t provider.Token, recent []provider.MediaItem, j *store.ReplyJob) bool {
+	if !j.AI || j.Replied || j.ReplyText != "" {
+		return true
+	}
+	var d ai.Draft
+	err := errors.New("Layanan AI belum diatur")
+	if writer != nil {
+		var p store.Persona
+		if p, err = PersonaFor(ctx, w.Store, writer, r, t, c.ID, c.Username); err == nil {
+			cm := ai.Comment{Author: j.Author, Text: j.Comment}
+			for _, m := range recent {
+				if m.ID == j.MediaID {
+					cm.Caption = m.Caption
+				}
+			}
+			d, err = writer.Reply(ctx, p, cm)
+		}
+	}
+	status, msg := "skipped", d.Reason
+	switch {
+	case err != nil:
+		j.Attempts++
+		status, msg = "retry", err.Error()
+		if ctx.Err() != nil { // server berhenti, bukan kegagalan AI
+			j.Attempts--
+			msg = ""
+		} else if e, ok := errors.AsType[*ai.Error](err); j.Attempts >= maxReplyAttempts && !(ok && e.Limited() && j.Attempts < maxQuotaAttempts) {
+			status = "failed"
+		}
+	case d.Text != "":
+		j.ReplyText = strings.ReplaceAll(d.Text, "{username}", mention(j.Author))
+		return true
+	case j.DMText != "":
+		return true // komentarnya dilewati, DM dari aturan tetap dikirim
+	}
+	sctx, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer stop()
+	if err := w.Store.SaveReply(sctx, *j, status, msg); err != nil {
+		slog.Error("gagal menyimpan hasil balasan", "comment", j.CommentID, "err", err)
+	}
+	return false
 }
 
 // HiddenNote menjelaskan komentar yang dihitung Instagram tetapi tidak dibagikan ke aplikasi.
@@ -189,8 +267,11 @@ func SendReply(ctx context.Context, st *store.Store, r provider.Replier, t provi
 	j.Attempts++
 	name := strings.NewReplacer("{username}", mention(j.Author))
 	var errs []error
-	if n := len(j.CommentReplies); n > 0 && !j.Replied {
-		if err := r.ReplyComment(ctx, t, j.CommentID, name.Replace(j.CommentReplies[rand.N(n)])); err != nil {
+	if n := len(j.CommentReplies); n > 0 && j.ReplyText == "" {
+		j.ReplyText = name.Replace(j.CommentReplies[rand.N(n)])
+	}
+	if j.ReplyText != "" && !j.Replied {
+		if err := r.ReplyComment(ctx, t, j.CommentID, j.ReplyText); err != nil {
 			errs = append(errs, fmt.Errorf("balasan komentar: %w", err))
 		} else {
 			j.Replied = true

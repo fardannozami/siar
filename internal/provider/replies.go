@@ -39,6 +39,14 @@ type Replier interface {
 	DirectMessage(ctx context.Context, t Token, accountID, commentID, text string) error
 }
 
+// OwnReply adalah balasan yang pernah ditulis pemilik akun di bawah komentar orang lain.
+type OwnReply struct{ CommentID, Comment, Reply string }
+
+// VoiceSource diimplementasikan platform yang bisa membaca balasan lama pemilik akun.
+type VoiceSource interface {
+	OwnReplies(ctx context.Context, t Token, username string, media []MediaItem) ([]OwnReply, error)
+}
+
 // Undelivered bernilai true bila kegagalan membuktikan pesan belum terkirim:
 // platform menolaknya dengan jelas, atau koneksi tidak pernah terbentuk.
 func Undelivered(err error) bool {
@@ -153,6 +161,59 @@ func (p *Instagram) Comments(ctx context.Context, t Token, mediaID string, since
 	return out, nil
 }
 
+// OwnReplies membaca komentar terbaru di post yang punya komentar. Nama penulis
+// di dalam balasan diganti {username} supaya tidak terbawa ke orang lain.
+func (p *Instagram) OwnReplies(ctx context.Context, t Token, username string, media []MediaItem) ([]OwnReply, error) {
+	type person struct {
+		ID       string `json:"id"`
+		Username string `json:"username"`
+	}
+	out := []OwnReply{}
+	posts := 0
+	for _, m := range media {
+		if m.Comments == 0 {
+			continue
+		}
+		if posts++; posts > 15 || len(out) >= 60 {
+			break
+		}
+		var v struct {
+			Data []struct {
+				ID       string `json:"id"`
+				Text     string `json:"text"`
+				Username string `json:"username"`
+				Replies  struct {
+					Data []struct {
+						Text     string `json:"text"`
+						Username string `json:"username"`
+						From     person `json:"from"`
+					} `json:"data"`
+				} `json:"replies"`
+			} `json:"data"`
+		}
+		err := metaGet(ctx, p.Graph+"/"+p.Version+"/"+url.PathEscape(m.ID)+"/comments", t.Access,
+			url.Values{"fields": {"id,text,username,replies.limit(10){text,username,from}"}, "limit": {"50"}}, &v)
+		if err != nil {
+			if KindOf(err) == Auth || ctx.Err() != nil {
+				return nil, err
+			}
+			continue // satu post bermasalah tidak menghentikan yang lain
+		}
+		for _, c := range v.Data {
+			for _, r := range c.Replies.Data {
+				own := r.From.ID != "" && r.From.ID == t.Subject || username != "" && (strings.EqualFold(r.Username, username) || strings.EqualFold(r.From.Username, username))
+				if text := strings.TrimSpace(r.Text); own && text != "" {
+					if c.Username != "" {
+						text = strings.ReplaceAll(text, "@"+c.Username, "{username}")
+					}
+					out = append(out, OwnReply{c.ID, c.Text, text})
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
 func (p *Instagram) ReplyComment(ctx context.Context, t Token, commentID, text string) error {
 	_, err := call(ctx, request{method: http.MethodPost, url: p.Graph + "/" + p.Version + "/" + url.PathEscape(commentID) + "/replies",
 		bearer: t.Access, json: map[string]string{"message": text}, classify: classifyMeta}, nil)
@@ -179,6 +240,11 @@ func (*Demo) Comments(context.Context, Token, string, time.Time) ([]Comment, err
 	at := time.Now().Truncate(time.Minute)
 	id := at.Format("1504")
 	return []Comment{{ID: "demo-" + at.Format("200601021504"), Text: "Minta LINK dong kak", Username: "penonton" + id, UserID: id, CreatedAt: at}}, nil
+}
+
+func (*Demo) OwnReplies(context.Context, Token, string, []MediaItem) ([]OwnReply, error) {
+	return []OwnReply{{"d1", "keren kak!", "makasih yaa kak 🙌"}, {"d2", "mau link nya dong", "{username} udah aku dm yaa"}, {"d3", "ini pakai apa?", "pakai Go aja kak hehe"},
+		{"d4", "🔥🔥", "🔥🙌"}, {"d5", "ditunggu part 2", "siapp, minggu depan yaa kak"}}, nil
 }
 
 func (*Demo) ReplyComment(context.Context, Token, string, string) error          { return nil }

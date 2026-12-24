@@ -18,7 +18,7 @@ const loading = ref(true)
 const loadError = ref('')
 const error = ref('')
 const busy = ref(false)
-const form = reactive({ channel_id: '', match: 'word' as string, keywords: '', scope: 'all', media_id: '', media_label: '', reply: true, replies: [''], dm: true, dm_text: '', enabled: true })
+const form = reactive({ channel_id: '', match: 'word' as string, keywords: '', scope: 'all', media_id: '', media_label: '', reply: true, how: 'text' as string, replies: [''], dm: true, dm_text: '', enabled: true })
 
 const modes = [{ id: 'word', label: 'Memuat kata' }, { id: 'exact', label: 'Persis sama' }, { id: 'any', label: 'Semua' }]
 const hint = computed(() => ({
@@ -36,7 +36,7 @@ async function load() {
     if (id && !r) throw new Error('Aturan tidak ditemukan')
     if (r) Object.assign(form, {
       channel_id: r.channel_id, match: r.match, keywords: r.keywords.join(', '), scope: r.media_id ? 'one' : 'all', media_id: r.media_id, media_label: r.media_label,
-      reply: r.comment_replies.length > 0, replies: r.comment_replies.length ? r.comment_replies : [''], dm: !!r.dm_text, dm_text: r.dm_text, enabled: r.enabled,
+      reply: r.ai || r.comment_replies.length > 0, how: r.ai ? 'ai' : 'text', replies: r.comment_replies.length ? r.comment_replies : [''], dm: !!r.dm_text, dm_text: r.dm_text, enabled: r.enabled,
     })
     else form.channel_id = channels.value[0]?.id ?? ''
   } catch (e) { loadError.value = message(e) } finally { loading.value = false }
@@ -60,7 +60,7 @@ async function save() {
     await api(id ? 'PUT' : 'POST', `/auto-replies${id ? `/${id}` : ''}`, {
       channel_id: form.channel_id, match: form.match, keywords: form.keywords.split(','), enabled: form.enabled,
       media_id: form.scope === 'one' ? form.media_id : '', media_label: form.media_label,
-      comment_replies: form.reply ? form.replies : [], dm_text: form.dm ? form.dm_text : '',
+      ai: form.reply && form.how === 'ai', comment_replies: form.reply && form.how === 'text' ? form.replies : [], dm_text: form.dm ? form.dm_text : '',
     })
     router.push('/replies')
   } catch (e) { error.value = message(e) } finally { busy.value = false }
@@ -102,11 +102,15 @@ async function remove() {
       <section class="card">
         <label class="toggle"><span>Balas komentarnya</span><input v-model="form.reply" type="checkbox" class="switch" role="switch" /></label>
         <div v-if="form.reply" class="inner stack">
+          <Segmented v-model="form.how" :options="[{ id: 'text', label: 'Tulis sendiri' }, { id: 'ai', label: 'Ditulis AI' }]" label="Penulis balasan" />
+          <p v-if="form.how === 'ai'" class="muted small">AI membalas tiap komentar dengan gaya bicara Anda dan langsung tayang. Spam, hinaan, dan pertanyaan yang tidak bisa dijawabnya dilewati. <RouterLink :to="`/replies/persona?channel=${form.channel_id}`">Atur layanan dan gaya bicaranya</RouterLink></p>
+          <template v-else>
           <div v-for="(_, i) in form.replies" :key="i" class="variant">
             <textarea v-model="form.replies[i]" class="input" :aria-label="`Balasan ${i + 1}`" placeholder="Sudah aku kirim lewat DM ya {username}" maxlength="1000" />
             <button v-if="form.replies.length > 1" type="button" class="btn pill icon" :aria-label="`Hapus balasan ${i + 1}`" @click="form.replies.splice(i, 1)"><Icon name="close" /></button>
           </div>
           <div class="more"><button v-if="form.replies.length < 20" type="button" class="btn pill" @click="form.replies.push('')"><Icon name="plus" />Variasi</button><span class="muted small">Siar memilih satu variasi secara acak.</span></div>
+          </template>
         </div>
       </section>
       <section class="card">
@@ -133,7 +137,8 @@ async function remove() {
 .post[aria-checked='true'] { background: var(--ink-4); box-shadow: 0 0 0 1.5px var(--ink-12); }
 .cap { overflow: hidden; font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 .toggle { padding: 8px 16px; }
-.inner { padding: 4px 16px 16px; gap: 12px; }
+.inner { padding: 4px 16px 16px; gap: 12px; justify-items: start; }
+.inner > :not(.track) { width: 100%; }
 .variant { display: flex; align-items: flex-start; gap: 8px; }
 .more { display: flex; align-items: center; gap: 12px; }
 .actions { display: flex; gap: 8px; }

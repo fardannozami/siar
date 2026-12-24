@@ -34,6 +34,8 @@ type Config struct {
 	LinkedInVersion string
 	MetaVersion     string
 
+	AILocal bool // alamat API AI boleh menunjuk ke jaringan server
+
 	TrustedProxies []netip.Prefix // proxy yang X-Forwarded-For-nya dipercaya
 }
 
@@ -57,6 +59,7 @@ func Load() (Config, error) {
 		LinkedInPages:     os.Getenv("LINKEDIN_PAGES") == "true",
 		LinkedInVersion:   env("LINKEDIN_VERSION", "202611"),
 		MetaVersion:       env("META_VERSION", "v27.0"),
+		AILocal:           os.Getenv("AI_ALLOW_LOCAL") == "true",
 	}
 	var errs []error
 	if c.DatabaseURL == "" {

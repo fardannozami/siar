@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -78,5 +80,27 @@ func TestInstagramReplies(t *testing.T) {
 		if got := p.CanReply(metaToken{Permissions: json.RawMessage(in)}.scopes()); got != want {
 			t.Errorf("%s: %v", in, got)
 		}
+	}
+}
+
+func TestInstagramOwnReplies(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path != "/v1/m1/comments" {
+			w.WriteHeader(400)
+			_, _ = w.Write([]byte(`{"error":{"message":"rusak","code":100}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":[
+			{"id":"c1","text":"mau link","username":"budi","replies":{"data":[
+				{"text":"@budi udah aku dm yaa","username":"Aku"},{"text":"aku juga","username":"sari"},{"text":"cek ya","from":{"id":"99"}}]}},
+			{"id":"c2","text":"sepi","username":"tono"}]}`))
+	}))
+	defer ts.Close()
+	p := &Instagram{Graph: ts.URL, Version: "v1"}
+	got, err := p.OwnReplies(t.Context(), Token{Access: "x", Subject: "99"}, "aku", []MediaItem{{ID: "kosong"}, {ID: "rusak", Comments: 1}, {ID: "m1", Comments: 2}})
+	want := []OwnReply{{"c1", "mau link", "{username} udah aku dm yaa"}, {"c1", "mau link", "cek ya"}}
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("%+v %v", got, err)
 	}
 }

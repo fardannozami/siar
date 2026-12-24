@@ -36,11 +36,12 @@ async function toggle(r: AutoReply) {
   await load()
 }
 const title = (r: AutoReply) => r.match === 'any' ? 'Semua komentar' : r.keywords.join(', ')
-const actions = (r: AutoReply) => [r.comment_replies.length && 'Balas komentar', r.dm_text && 'Kirim DM'].filter(Boolean).join(' dan ').replace('dan Kirim', 'dan kirim')
+const actions = (r: AutoReply) => [r.ai ? 'Balas dengan AI' : r.comment_replies.length && 'Balas komentar', r.dm_text && 'Kirim DM'].filter(Boolean).join(' dan ').replace('dan Kirim', 'dan kirim')
 function result(l: ReplyLog): string {
   if (l.status === 'sending') return 'Sedang dikirim…'
+  if (l.status === 'skipped') return 'Dilewati AI'
   if (l.status === 'retry') return 'Akan dicoba lagi'
-  const done = [l.replied && 'Komentar dibalas', l.dm_sent && 'DM terkirim'].filter(Boolean).join(', ')
+  const done = [l.replied && (l.ai ? 'Dibalas AI' : 'Komentar dibalas'), l.dm_sent && 'DM terkirim'].filter(Boolean).join(', ')
   if (l.status === 'sent') return done
   return [done, l.status === 'uncertain' ? 'Perlu dicek' : 'Gagal'].filter(Boolean).join(', ')
 }
@@ -75,12 +76,15 @@ function result(l: ReplyLog): string {
       </section>
       <div v-else-if="ready.length" class="empty"><Icon name="reply" :size="24" /><strong>Belum ada aturan</strong><span>Contoh: komentar berisi "link" dibalas dan dikirimi tautan lewat DM.</span><RouterLink to="/replies/new" class="btn primary go">Buat aturan</RouterLink></div>
 
+      <RouterLink v-if="ready.length" to="/replies/persona" class="card persona"><Icon name="assistant" /><span class="grow"><span>Balasan AI</span><span class="muted small">Layanan AI, gaya bicara, dan info untuk menjawab komentar</span></span><Icon name="next" /></RouterLink>
+
       <section v-if="log.length">
         <h2>Riwayat</h2>
         <div class="card rows">
           <div v-for="l in log" :key="l.id" class="entry">
             <div class="line"><span class="who">{{ l.author || 'Tanpa nama' }}</span><span class="muted small num">{{ shortDay(new Date(l.created_at)) }}, {{ time(l.created_at) }}</span></div>
             <p class="said">{{ l.comment }}</p>
+            <p v-if="l.replied && l.reply_text" class="answer">{{ l.reply_text }}</p>
             <p class="small" :class="['failed', 'uncertain'].includes(l.status) ? 'error' : 'muted'">{{ result(l) }}<template v-if="l.error">. {{ l.error }}</template></p>
           </div>
         </div>
@@ -93,7 +97,7 @@ function result(l: ReplyLog): string {
 <style scoped>
 .col { max-width: 800px; margin: 0 auto; }
 .notice { margin-bottom: 20px; }
-section + section, .empty + section, section + .empty { margin-top: 32px; }
+section + section, .persona + section, .empty + section, section + .empty { margin-top: 32px; }
 section > h2 { margin-bottom: 12px; }
 .go { margin-top: 12px; }
 .rule { display: flex; align-items: center; gap: 12px; padding-right: 16px; }
@@ -107,5 +111,9 @@ section > h2 { margin-bottom: 12px; }
 .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .line .num { flex: none; }
 .said { overflow-wrap: anywhere; color: var(--ink-11); }
+.answer { margin: 4px 0; padding-left: 10px; border-left: 2px solid var(--ink-6); overflow-wrap: anywhere; }
+.persona { display: flex; align-items: center; gap: 12px; margin-top: 20px; padding: 14px 16px; text-decoration: none; }
+.persona > svg { color: var(--ink-10); }
+.grow { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .foot { margin-top: 20px; }
 </style>

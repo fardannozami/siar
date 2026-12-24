@@ -44,6 +44,7 @@ func (s *scripted) Step(ctx context.Context, j *provider.Job) (provider.Result, 
 }
 
 type env struct {
+	srv  *httpapi.Server
 	t    *testing.T
 	base string
 	c    *http.Client
@@ -85,6 +86,7 @@ func newEnv(t *testing.T) *env {
 	srv := &httpapi.Server{Config: config.Config{PublicURL: e.base, AllowRegistration: true, MaxUploadBytes: 1 << 20,
 		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}},
 		Store: st, Library: e.lib, Providers: e.reg, Web: fstest.MapFS{"index.html": {Data: []byte("<app>")}}}
+	e.srv = srv
 	ts.Config.Handler = srv.Handler()
 	ts.Start()
 	t.Cleanup(ts.Close)

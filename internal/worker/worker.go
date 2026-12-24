@@ -30,6 +30,7 @@ type Worker struct {
 	Interval  time.Duration
 	// ReplyInterval adalah jeda pemeriksaan komentar; nol mematikannya.
 	ReplyInterval time.Duration
+	AILocal       bool // alamat API AI boleh menunjuk ke jaringan server
 }
 
 // Run berjalan sampai ctx dibatalkan, lalu memberi waktu pekerjaan aktif untuk selesai.

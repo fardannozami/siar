@@ -18,11 +18,12 @@ type AutoReply struct {
 	MediaLabel     string    `json:"media_label"`
 	CommentReplies []string  `json:"comment_replies"`
 	DMText         string    `json:"dm_text"`
+	AI             bool      `json:"ai"` // balasan komentar ditulis AI, bukan dari comment_replies
 	Enabled        bool      `json:"enabled"`
 	ActiveSince    time.Time `json:"active_since"`
 }
 
-const ruleCols = `r.id, r.channel_id, r.match, r.keywords, r.media_id, r.media_label, r.comment_replies, r.dm_text, r.enabled, r.active_since`
+const ruleCols = `r.id, r.channel_id, r.match, r.keywords, r.media_id, r.media_label, r.comment_replies, r.dm_text, r.ai, r.enabled, r.active_since`
 
 func (s *Store) ListAutoReplies(ctx context.Context, userID string) ([]AutoReply, error) {
 	rows, _ := s.db.Query(ctx, `SELECT `+ruleCols+` FROM auto_replies r JOIN channels c ON c.id = r.channel_id
@@ -33,13 +34,13 @@ func (s *Store) ListAutoReplies(ctx context.Context, userID string) ([]AutoReply
 // SaveAutoReply membuat (id kosong) atau mengubah aturan. Tiap penyimpanan
 // menggeser active_since agar komentar lama tidak tiba-tiba dibalas.
 func (s *Store) SaveAutoReply(ctx context.Context, userID string, r AutoReply) (AutoReply, error) {
-	q := `INSERT INTO auto_replies AS r (user_id, channel_id, match, keywords, media_id, media_label, comment_replies, dm_text, enabled)
-		SELECT $1, id, $3, $4, $5, $6, $7, $8, $9 FROM channels WHERE id = $2 AND user_id = $1 AND status <> 'disconnected'`
-	args := []any{userID, r.ChannelID, r.Match, r.Keywords, r.MediaID, r.MediaLabel, r.CommentReplies, r.DMText, r.Enabled}
+	q := `INSERT INTO auto_replies AS r (user_id, channel_id, match, keywords, media_id, media_label, comment_replies, dm_text, enabled, ai)
+		SELECT $1, id, $3, $4, $5, $6, $7, $8, $9, $10 FROM channels WHERE id = $2 AND user_id = $1 AND status <> 'disconnected'`
+	args := []any{userID, r.ChannelID, r.Match, r.Keywords, r.MediaID, r.MediaLabel, r.CommentReplies, r.DMText, r.Enabled, r.AI}
 	if r.ID != "" {
 		q = `UPDATE auto_replies r SET channel_id = c.id, match = $3, keywords = $4, media_id = $5, media_label = $6,
-			comment_replies = $7, dm_text = $8, enabled = $9, active_since = date_trunc('second', now())
-			FROM channels c WHERE c.id = $2 AND c.user_id = $1 AND c.status <> 'disconnected' AND r.user_id = $1 AND r.id = $10`
+			comment_replies = $7, dm_text = $8, enabled = $9, ai = $10, active_since = date_trunc('second', now())
+			FROM channels c WHERE c.id = $2 AND c.user_id = $1 AND c.status <> 'disconnected' AND r.user_id = $1 AND r.id = $11`
 		args = append(args, r.ID)
 	}
 	rows, _ := s.db.Query(ctx, q+` RETURNING `+ruleCols, args...)
@@ -57,6 +58,8 @@ type ReplyLog struct {
 	ChannelID string    `json:"channel_id"`
 	Author    string    `json:"author"`
 	Comment   string    `json:"comment"`
+	ReplyText string    `json:"reply_text"`
+	AI        bool      `json:"ai"`
 	Status    string    `json:"status"`
 	Replied   bool      `json:"replied"`
 	DMSent    bool      `json:"dm_sent"`
@@ -65,7 +68,7 @@ type ReplyLog struct {
 }
 
 func (s *Store) ListReplyLog(ctx context.Context, userID string) ([]ReplyLog, error) {
-	rows, _ := s.db.Query(ctx, `SELECT l.id, l.channel_id, l.author, l.comment_text, l.status, l.replied, l.dm_sent, l.error, l.created_at
+	rows, _ := s.db.Query(ctx, `SELECT l.id, l.channel_id, l.author, l.comment_text, l.reply_text, l.ai, l.status, l.replied, l.dm_sent, l.error, l.created_at
 		FROM auto_reply_log l JOIN channels c ON c.id = l.channel_id
 		WHERE c.user_id = $1 ORDER BY l.created_at DESC LIMIT 50`, userID)
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[ReplyLog])
@@ -75,12 +78,12 @@ func (s *Store) ListReplyLog(ctx context.Context, userID string) ([]ReplyLog, er
 
 // ReplyChannel adalah kanal aktif yang punya minimal satu aturan menyala.
 type ReplyChannel struct {
-	ID, Provider, AccountID, Username string
-	Rules                             []AutoReply `db:"-"`
+	ID, UserID, Provider, AccountID, Username string
+	Rules                                     []AutoReply `db:"-"`
 }
 
 func (s *Store) ReplyChannels(ctx context.Context) ([]ReplyChannel, error) {
-	rows, _ := s.db.Query(ctx, `SELECT id, provider, external_id, username FROM channels c WHERE status = 'active'
+	rows, _ := s.db.Query(ctx, `SELECT id, user_id, provider, external_id, username FROM channels c WHERE status = 'active'
 		AND EXISTS (SELECT 1 FROM auto_replies r WHERE r.channel_id = c.id AND r.enabled) ORDER BY created_at`)
 	cs, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ReplyChannel])
 	if err != nil {
@@ -104,16 +107,19 @@ type ReplyJob struct {
 	Attempts              int
 	CommentReplies        []string
 	DMText                string
+	AI                    bool
+	MediaID, Comment      string
+	ReplyText             string // sudah pernah ditulis; dipakai lagi saat mengulang
 }
 
-const jobCols = `l.id, l.comment_id, l.author, l.replied, l.dm_sent, l.attempts, r.comment_replies, r.dm_text`
+const jobCols = `l.id, l.comment_id, l.author, l.replied, l.dm_sent, l.attempts, r.comment_replies, r.dm_text, l.ai, l.media_id, l.comment_text, l.reply_text`
 
 // ClaimComment mencatat komentar sebelum dibalas. ErrNotFound berarti komentar
 // sudah ditangani, atau orang yang sama sudah dibalas aturan ini di post itu.
 func (s *Store) ClaimComment(ctx context.Context, r AutoReply, mediaID, commentID, author, text string) (ReplyJob, error) {
 	rows, _ := s.db.Query(ctx, `WITH l AS (
-			INSERT INTO auto_reply_log (rule_id, channel_id, media_id, comment_id, author, comment_text)
-			SELECT r.id, r.channel_id, $2, $3, $4, $5 FROM auto_replies r WHERE r.id = $1 AND r.enabled AND ($4 = '' OR NOT EXISTS (
+			INSERT INTO auto_reply_log (rule_id, channel_id, media_id, comment_id, author, comment_text, ai)
+			SELECT r.id, r.channel_id, $2, $3, $4, $5, r.ai FROM auto_replies r WHERE r.id = $1 AND r.enabled AND ($4 = '' OR NOT EXISTS (
 				SELECT 1 FROM auto_reply_log p WHERE p.rule_id = $1 AND p.media_id = $2 AND p.author = $4))
 			ON CONFLICT (channel_id, comment_id) DO NOTHING RETURNING *
 		) SELECT `+jobCols+` FROM l JOIN auto_replies r ON r.id = l.rule_id`, r.ID, mediaID, commentID, author, text)
@@ -163,9 +169,10 @@ func (s *Store) ReplyStates(ctx context.Context, channelID string, commentIDs []
 func (s *Store) ClaimDirectReply(ctx context.Context, channelID, mediaID, commentID, author, text string, reply, dm bool) (ReplyJob, error) {
 	rows, _ := s.db.Query(ctx, `INSERT INTO auto_reply_log AS l (channel_id, media_id, comment_id, author, comment_text)
 		VALUES ($1, $2, $3, $4, $5)
-		ON CONFLICT (channel_id, comment_id) DO UPDATE SET status = 'sending', error = '', updated_at = now()
+		ON CONFLICT (channel_id, comment_id) DO UPDATE SET status = 'sending', error = '', updated_at = now(),
+			reply_text = CASE WHEN l.replied THEN l.reply_text ELSE '' END, ai = l.ai AND l.replied
 			WHERE l.status NOT IN ('sending', 'uncertain') AND NOT (l.replied AND $6) AND NOT (l.dm_sent AND $7)
-		RETURNING l.id, l.comment_id, l.author, l.replied, l.dm_sent, l.attempts, '{}'::text[], ''::text`,
+		RETURNING l.id, l.comment_id, l.author, l.replied, l.dm_sent, l.attempts, '{}'::text[], ''::text, false, l.media_id, l.comment_text, l.reply_text`,
 		channelID, mediaID, commentID, author, text, reply, dm)
 	j, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[ReplyJob])
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -175,8 +182,8 @@ func (s *Store) ClaimDirectReply(ctx context.Context, channelID, mediaID, commen
 }
 
 func (s *Store) SaveReply(ctx context.Context, j ReplyJob, status, msg string) error {
-	_, err := s.db.Exec(ctx, `UPDATE auto_reply_log SET status = $2, replied = $3, dm_sent = $4, attempts = $5, error = $6, updated_at = now()
-		WHERE id = $1`, j.ID, status, j.Replied, j.DMSent, j.Attempts, msg)
+	_, err := s.db.Exec(ctx, `UPDATE auto_reply_log SET status = $2, replied = $3, dm_sent = $4, attempts = $5, error = $6, reply_text = $7, updated_at = now()
+		WHERE id = $1`, j.ID, status, j.Replied, j.DMSent, j.Attempts, msg, j.ReplyText)
 	return err
 }
 
