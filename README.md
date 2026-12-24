@@ -8,7 +8,7 @@ Konsepnya terinspirasi [Postiz](https://github.com/gitroomhq/postiz-app). Kodeny
 
 ```sh
 cp .env.example .env      # isi APP_KEY: openssl rand -hex 32
-make build                # butuh Go 1.27+ dan Bun
+make build                # butuh Go 1.27.5+ dan Bun
 make db                   # PostgreSQL di port 5433
 ./bin/siar                # http://localhost:8080
 ```
