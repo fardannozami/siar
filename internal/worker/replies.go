@@ -20,7 +20,7 @@ const (
 	maxRepliesPerCheck = 10
 	maxReplyAttempts   = 5
 	// DM ke penulis komentar hanya diterima dalam 7 hari.
-	replyWindow = 7*24*time.Hour - time.Hour
+	ReplyWindow = 7*24*time.Hour - time.Hour
 	fullSweep   = 30 // tiap sekian putaran, semua post diperiksa walau jumlah komentarnya tetap
 )
 
@@ -43,6 +43,9 @@ func (w *Worker) replies(ctx context.Context) {
 		if round%fullSweep == 0 {
 			clear(st.seen)
 			clear(st.notes)
+		}
+		if err := w.Store.ExpireReplies(ctx); err != nil && ctx.Err() == nil {
+			slog.Error("gagal menandai balasan yang terhenti", "err", err)
 		}
 		cs, err := w.Store.ReplyChannels(ctx)
 		if err != nil && ctx.Err() == nil {
@@ -98,7 +101,7 @@ func (w *Worker) checkComments(ctx context.Context, c store.ReplyChannel, st rep
 		return err
 	}
 	for _, j := range retries {
-		w.sendReply(ctx, r, token, c, j)
+		SendReply(ctx, w.Store, r, token, c.AccountID, j, true)
 		budget--
 	}
 
@@ -159,7 +162,7 @@ func (w *Worker) checkComments(ctx context.Context, c store.ReplyChannel, st rep
 			if err != nil {
 				return err
 			}
-			w.sendReply(ctx, r, token, c, j)
+			SendReply(ctx, w.Store, r, token, c.AccountID, j, true)
 			budget--
 		}
 		if done {
@@ -172,8 +175,9 @@ func (w *Worker) checkComments(ctx context.Context, c store.ReplyChannel, st rep
 	return failed
 }
 
-// sendReply mengirim balasan komentar lalu DM. Yang sudah terkirim tidak diulang.
-func (w *Worker) sendReply(ctx context.Context, r provider.Replier, t provider.Token, c store.ReplyChannel, j store.ReplyJob) {
+// SendReply mengirim balasan komentar lalu DM dan mencatat hasilnya. Yang sudah
+// terkirim tidak diulang. retry menentukan apakah penolakan sementara dicoba lagi nanti.
+func SendReply(ctx context.Context, st *store.Store, r provider.Replier, t provider.Token, accountID string, j store.ReplyJob, retry bool) (_ store.ReplyJob, status, msg string) {
 	// Diselesaikan walau server sedang berhenti, supaya hasilnya tercatat.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), drainTime-5*time.Second)
 	defer cancel()
@@ -188,13 +192,13 @@ func (w *Worker) sendReply(ctx context.Context, r provider.Replier, t provider.T
 		}
 	}
 	if j.DMText != "" && !j.DMSent {
-		if err := r.DirectMessage(ctx, t, c.AccountID, j.CommentID, name.Replace(j.DMText)); err != nil {
+		if err := r.DirectMessage(ctx, t, accountID, j.CommentID, name.Replace(j.DMText)); err != nil {
 			errs = append(errs, fmt.Errorf("DM: %w", err))
 		} else {
 			j.DMSent = true
 		}
 	}
-	status, msg := "sent", ""
+	status = "sent"
 	if len(errs) > 0 {
 		status, msg = "retry", strings.ReplaceAll(errors.Join(errs...).Error(), "\n", "; ")
 		for _, err := range errs {
@@ -202,19 +206,20 @@ func (w *Worker) sendReply(ctx context.Context, r provider.Replier, t provider.T
 				status = "uncertain" // mungkin sudah terkirim; mengulang berisiko ganda
 				break
 			}
-			if provider.KindOf(err) != provider.Transient || j.Attempts >= maxReplyAttempts {
+			if !retry || provider.KindOf(err) != provider.Transient || j.Attempts >= maxReplyAttempts {
 				status = "failed"
 			}
 		}
-		slog.Warn("balasan otomatis gagal", "channel", c.ID, "comment", j.CommentID, "status", status, "err", msg)
+		slog.Warn("balasan gagal", "account", accountID, "comment", j.CommentID, "status", status, "err", msg)
 	} else {
-		slog.Info("balasan otomatis terkirim", "channel", c.ID, "comment", j.CommentID)
+		slog.Info("balasan terkirim", "account", accountID, "comment", j.CommentID)
 	}
 	sctx, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer stop()
-	if err := w.Store.SaveReply(sctx, j, status, msg); err != nil {
+	if err := st.SaveReply(sctx, j, status, msg); err != nil {
 		slog.Error("gagal menyimpan hasil balasan", "comment", j.CommentID, "err", err)
 	}
+	return j, status, msg
 }
 
 func mention(author string) string {
@@ -246,7 +251,7 @@ func rulesFor(all []store.AutoReply, mediaID string) (rules []store.AutoReply, s
 }
 
 func pick(rules []store.AutoReply, c provider.Comment) (store.AutoReply, bool) {
-	if time.Since(c.CreatedAt) > replyWindow {
+	if time.Since(c.CreatedAt) > ReplyWindow {
 		return store.AutoReply{}, false
 	}
 	for _, r := range rules {

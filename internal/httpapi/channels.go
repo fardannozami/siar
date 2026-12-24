@@ -104,14 +104,21 @@ func (s *Server) connect(r *http.Request) error {
 func (s *Server) listChannels(w http.ResponseWriter, r *http.Request, u store.User) error {
 	cs, err := s.Store.ListChannels(r.Context(), u.ID)
 	for i := range cs {
-		if _, rep, ok := s.replier(cs[i].Provider); ok {
-			cs[i].Replies = "needs_permission"
-			if rep.CanReply(cs[i].Scopes) {
-				cs[i].Replies = "ready"
-			}
-		}
+		cs[i].Replies = s.replyAccess(cs[i])
 	}
 	return list(w, cs, err)
+}
+
+// replyAccess kosong bila platformnya tidak mendukung balasan komentar.
+func (s *Server) replyAccess(c store.Channel) string {
+	_, rep, ok := s.replier(c.Provider)
+	switch {
+	case !ok:
+		return ""
+	case rep.CanReply(c.Scopes):
+		return "ready"
+	}
+	return "needs_permission"
 }
 
 func (s *Server) deleteChannel(w http.ResponseWriter, r *http.Request, u store.User) error {

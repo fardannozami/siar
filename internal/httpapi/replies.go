@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -17,17 +18,22 @@ func (s *Server) replier(id string) (provider.Provider, provider.Replier, bool) 
 	return p, r, ok && can
 }
 
-// channelMedia menampilkan post terbaru di platform untuk dipilih di aturan.
-func (s *Server) channelMedia(w http.ResponseWriter, r *http.Request, u store.User) error {
-	c, err := s.Store.GetChannel(r.Context(), u.ID, r.PathValue("id"))
-	if err != nil {
-		return err
+// replyChannel menyiapkan kanal beserta token untuk membaca post dan komentarnya.
+func (s *Server) replyChannel(ctx context.Context, u store.User, id string) (c store.Channel, rep provider.Replier, t provider.Token, err error) {
+	if c, err = s.Store.GetChannel(ctx, u.ID, id); err != nil {
+		return c, nil, t, err
 	}
 	p, rep, ok := s.replier(c.Provider)
 	if !ok {
-		return fail(http.StatusBadRequest, "platform ini belum mendukung balasan otomatis")
+		return c, nil, t, fail(http.StatusBadRequest, "platform ini belum mendukung balasan komentar")
 	}
-	token, err := s.Store.FreshToken(r.Context(), c.ID, p, false)
+	t, err = s.Store.FreshToken(ctx, c.ID, p, false)
+	return c, rep, t, err
+}
+
+// channelMedia menampilkan post terbaru di platform untuk dipilih di aturan.
+func (s *Server) channelMedia(w http.ResponseWriter, r *http.Request, u store.User) error {
+	_, rep, token, err := s.replyChannel(r.Context(), u, r.PathValue("id"))
 	if err == nil {
 		var ms []provider.MediaItem
 		if ms, err = rep.RecentMedia(r.Context(), token); err == nil {
@@ -63,6 +69,20 @@ func (s *Server) saveReply(w http.ResponseWriter, r *http.Request, u store.User)
 		return err
 	}
 	in.ID = r.PathValue("id")
+	out, err := s.saveRule(r.Context(), u, in)
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, out)
+}
+
+const (
+	maxReply = 1000
+	maxDM    = 950 // Instagram menghitung 1.000 byte setelah {username} terisi
+)
+
+// saveRule merapikan, memeriksa, lalu menyimpan aturan dari web maupun MCP.
+func (s *Server) saveRule(ctx context.Context, u store.User, in store.AutoReply) (store.AutoReply, error) {
 	in.Keywords, in.CommentReplies = clean(in.Keywords), clean(in.CommentReplies)
 	in.DMText = strings.TrimSpace(in.DMText)
 	if in.Match == "any" {
@@ -85,32 +105,28 @@ func (s *Server) saveReply(w http.ResponseWriter, r *http.Request, u store.User)
 		msg = "maksimal 30 kata kunci, masing-masing 100 karakter"
 	case len(in.CommentReplies) == 0 && in.DMText == "":
 		msg = "isi balasan komentar, DM, atau keduanya"
-	case len(in.CommentReplies) > 20 || slices.ContainsFunc(in.CommentReplies, long(1000)):
+	case len(in.CommentReplies) > 20 || slices.ContainsFunc(in.CommentReplies, long(maxReply)):
 		msg = "maksimal 20 variasi balasan, masing-masing 1.000 karakter"
-	case len(in.DMText) > 950: // Instagram menghitung 1.000 byte setelah {username} terisi
+	case len(in.DMText) > maxDM:
 		msg = "DM terlalu panjang; maksimal sekitar 950 karakter"
 	case len(in.MediaID) > 64 || strings.Trim(in.MediaID, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != "":
 		msg = "post tidak valid"
 	}
 	if msg != "" {
-		return fail(http.StatusUnprocessableEntity, msg)
+		return in, fail(http.StatusUnprocessableEntity, msg)
 	}
-	c, err := s.Store.GetChannel(r.Context(), u.ID, in.ChannelID)
+	c, err := s.Store.GetChannel(ctx, u.ID, in.ChannelID)
 	if err != nil {
-		return err
+		return in, err
 	}
 	_, rep, ok := s.replier(c.Provider)
 	if !ok {
-		return fail(http.StatusUnprocessableEntity, "platform ini belum mendukung balasan otomatis")
+		return in, fail(http.StatusUnprocessableEntity, "platform ini belum mendukung balasan otomatis")
 	}
 	if in.Enabled && !rep.CanReply(c.Scopes) {
-		return fail(http.StatusUnprocessableEntity, "akun ini belum memberi izin membaca komentar dan mengirim pesan")
+		return in, fail(http.StatusUnprocessableEntity, "akun ini belum memberi izin membaca komentar dan mengirim pesan")
 	}
-	out, err := s.Store.SaveAutoReply(r.Context(), u.ID, in)
-	if err != nil {
-		return err
-	}
-	return reply(w, http.StatusOK, out)
+	return s.Store.SaveAutoReply(ctx, u.ID, in)
 }
 
 func clean(in []string) []string {

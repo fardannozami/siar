@@ -46,10 +46,10 @@ Redirect URI: `{PUBLIC_URL}/api/oauth/{platform}/callback`.
 
 **Asisten AI (MCP).** `/mcp` menyajikan Siar lewat MCP Streamable HTTP. Buat token di menu Asisten AI; halamannya menampilkan konfigurasi untuk Claude Code, Codex, OpenCode, Command Code, Antigravity, Cursor, VS Code, dan aplikasi lain.
 
-Alatnya: `list_channels`, `list_media`, `request_media_upload`, `list_posts`, `get_post`, `create_post`, `update_post`, `delete_post`, `retry_target`. Token hanya disimpan sebagai hash dan bisa dicabut kapan saja. Klien yang hanya mendukung login OAuth belum bisa dipakai.
+Alatnya: `list_channels`, `list_media`, `request_media_upload`, `list_posts`, `get_post`, `create_post`, `update_post`, `delete_post`, `retry_target`. Untuk komentar Instagram: `list_platform_posts`, `list_comments`, `reply_comment` (membalas atau mengirim DM saat itu juga), serta `list_auto_replies`, `save_auto_reply`, `delete_auto_reply` untuk aturan otomatis. Balasan langsung masuk ke riwayat yang sama, jadi aturan tidak membalas komentar itu lagi. Token hanya disimpan sebagai hash dan bisa dicabut kapan saja. Klien yang hanya mendukung login OAuth belum bisa dipakai.
 
 **Keamanan.** Token OAuth dienkripsi AES-256-GCM dengan kunci turunan `APP_KEY`. Cadangkan `APP_KEY`: bila hilang, semua kanal harus dihubungkan ulang.
 
 ## Belum ada
 
-Analitik, workspace tim, balasan/komentar, thumbnail YouTube, pembuatan konten dengan AI, dan penyimpanan S3.
+Analitik, workspace tim, balasan komentar selain Instagram, thumbnail YouTube, pembuatan konten dengan AI, dan penyimpanan S3.

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -122,11 +123,6 @@ func (s *Store) ClaimComment(ctx context.Context, r AutoReply, mediaID, commentI
 
 // ClaimReplyRetries mengambil balasan yang ditolak sementara oleh platform.
 func (s *Store) ClaimReplyRetries(ctx context.Context, channelID string, limit int) ([]ReplyJob, error) {
-	// Proses yang mati saat mengirim tidak diulang: balasannya mungkin sudah terkirim.
-	if _, err := s.db.Exec(ctx, `UPDATE auto_reply_log SET status = 'uncertain', error = 'Proses terhenti saat mengirim balasan', updated_at = now()
-		WHERE channel_id = $1 AND status = 'sending' AND updated_at < now() - interval '10 minutes'`, channelID); err != nil {
-		return nil, err
-	}
 	rows, _ := s.db.Query(ctx, `WITH l AS (
 			UPDATE auto_reply_log SET status = 'sending', updated_at = now() WHERE id IN (
 				SELECT l.id FROM auto_reply_log l JOIN auto_replies r ON r.id = l.rule_id AND r.enabled
@@ -135,6 +131,47 @@ func (s *Store) ClaimReplyRetries(ctx context.Context, channelID string, limit i
 			RETURNING *
 		) SELECT `+jobCols+` FROM l JOIN auto_replies r ON r.id = l.rule_id`, channelID, limit)
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[ReplyJob])
+}
+
+// ExpireReplies menandai balasan yang prosesnya mati saat mengirim. Tidak diulang:
+// balasannya mungkin sudah terkirim.
+func (s *Store) ExpireReplies(ctx context.Context) error {
+	_, err := s.db.Exec(ctx, `UPDATE auto_reply_log SET status = 'uncertain', error = 'Proses terhenti saat mengirim balasan', updated_at = now()
+		WHERE status = 'sending' AND updated_at < now() - interval '10 minutes'`)
+	return err
+}
+
+// ReplyState adalah hasil penanganan satu komentar.
+type ReplyState struct {
+	CommentID, Status string
+	Replied, DMSent   bool
+}
+
+func (s *Store) ReplyStates(ctx context.Context, channelID string, commentIDs []string) (map[string]ReplyState, error) {
+	rows, _ := s.db.Query(ctx, `SELECT comment_id, status, replied, dm_sent FROM auto_reply_log
+		WHERE channel_id = $1 AND comment_id = ANY($2)`, channelID, commentIDs)
+	ls, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ReplyState])
+	out := make(map[string]ReplyState, len(ls))
+	for _, l := range ls {
+		out[l.CommentID] = l
+	}
+	return out, err
+}
+
+// ClaimDirectReply mencatat balasan yang ditulis langsung, bukan oleh aturan.
+// ErrConflict berarti bagian yang diminta sudah, sedang, atau mungkin sudah terkirim.
+func (s *Store) ClaimDirectReply(ctx context.Context, channelID, mediaID, commentID, author, text string, reply, dm bool) (ReplyJob, error) {
+	rows, _ := s.db.Query(ctx, `INSERT INTO auto_reply_log AS l (channel_id, media_id, comment_id, author, comment_text)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (channel_id, comment_id) DO UPDATE SET status = 'sending', error = '', updated_at = now()
+			WHERE l.status NOT IN ('sending', 'uncertain') AND NOT (l.replied AND $6) AND NOT (l.dm_sent AND $7)
+		RETURNING l.id, l.comment_id, l.author, l.replied, l.dm_sent, l.attempts, '{}'::text[], ''::text`,
+		channelID, mediaID, commentID, author, text, reply, dm)
+	j, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[ReplyJob])
+	if errors.Is(err, pgx.ErrNoRows) {
+		return j, ErrConflict
+	}
+	return j, translate(err)
 }
 
 func (s *Store) SaveReply(ctx context.Context, j ReplyJob, status, msg string) error {
