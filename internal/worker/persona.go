@@ -55,12 +55,6 @@ func Learn(ctx context.Context, st *store.Store, a *ai.Client, r provider.Replie
 		if err != nil {
 			return p, err
 		}
-		if messages, err = v.OwnMessages(ctx, t, username); err != nil { // DM hanya pelengkap
-			if provider.KindOf(err) == provider.Auth || ctx.Err() != nil {
-				return p, err
-			}
-			slog.Warn("DM tidak terbaca saat mempelajari gaya", "channel", channelID, "err", err)
-		}
 		ids := make([]string, len(own))
 		for i, o := range own {
 			ids[i] = o.CommentID
@@ -74,6 +68,14 @@ func Learn(ctx context.Context, st *store.Store, a *ai.Client, r provider.Replie
 			if !sent[o.CommentID].Replied && len(p.Examples) < maxExamples {
 				p.Examples = append(p.Examples, store.Exchange{Comment: short(o.Comment), Reply: short(o.Reply)})
 			}
+		}
+	}
+	if v, ok := r.(provider.Messenger); ok {
+		if messages, err = v.OwnMessages(ctx, t, username); err != nil { // DM hanya pelengkap
+			if provider.KindOf(err) == provider.Auth || ctx.Err() != nil {
+				return p, err
+			}
+			slog.Warn("DM tidak terbaca saat mempelajari gaya", "channel", channelID, "err", err)
 		}
 	}
 	auto, err := st.RuleDMs(ctx, channelID)

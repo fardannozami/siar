@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -21,7 +22,7 @@ type (
 		ID        string `json:"media_id"`
 		Caption   string `json:"caption"`
 		URL       string `json:"url,omitempty"`
-		Comments  int    `json:"comments"`
+		Comments  int    `json:"comments" jsonschema:"-1 = ada komentar, tetapi platform tidak memberi jumlahnya"`
 		CreatedAt string `json:"created_at"`
 	}
 	commentView struct {
@@ -31,7 +32,7 @@ type (
 		CreatedAt string `json:"created_at"`
 		Own       bool   `json:"own,omitempty" jsonschema:"true bila ditulis akun pengguna sendiri"`
 		Status    string `json:"status,omitempty" jsonschema:"kosong = belum ditangani lewat Siar; sending, retry, sent, failed, uncertain (mungkin sudah terkirim), atau skipped (AI sengaja tidak membalas)"`
-		Replied   bool   `json:"replied" jsonschema:"sudah dibalas lewat Siar; balasan dari aplikasi Instagram tidak terlihat di sini"`
+		Replied   bool   `json:"replied" jsonschema:"sudah dibalas lewat Siar; balasan dari aplikasi platformnya tidak terlihat di sini"`
 		DMSent    bool   `json:"dm_sent"`
 	}
 	ruleView struct {
@@ -72,7 +73,7 @@ type (
 		MediaID      string `json:"media_id"`
 		CommentID    string `json:"comment_id" jsonschema:"dari list_comments"`
 		CommentReply string `json:"comment_reply,omitempty" jsonschema:"balasan publik di bawah komentar; {username} diganti @nama penulis"`
-		DMText       string `json:"dm_text,omitempty" jsonschema:"DM ke penulis komentar; hanya sekali per komentar dan dalam 7 hari sejak komentarnya; {username} diganti @nama penulis"`
+		DMText       string `json:"dm_text,omitempty" jsonschema:"khusus kanal dengan can_dm; DM ke penulis komentar; hanya sekali per komentar dan dalam 7 hari sejak komentarnya; {username} diganti @nama penulis"`
 	}
 	ruleIn struct {
 		RuleID         string    `json:"rule_id,omitempty" jsonschema:"kosongkan untuk membuat aturan baru"`
@@ -81,7 +82,7 @@ type (
 		Keywords       *[]string `json:"keywords,omitempty" jsonschema:"huruf besar dan kecil dianggap sama; wajib kecuali match any"`
 		MediaID        *string   `json:"media_id,omitempty" jsonschema:"batasi ke satu post dari list_platform_posts; string kosong = semua post"`
 		CommentReplies *[]string `json:"comment_replies,omitempty" jsonschema:"variasi balasan publik, dipilih acak; {username} diganti @nama penulis"`
-		DMText         *string   `json:"dm_text,omitempty" jsonschema:"DM ke penulis komentar; string kosong = tanpa DM"`
+		DMText         *string   `json:"dm_text,omitempty" jsonschema:"khusus kanal dengan can_dm; DM ke penulis komentar; string kosong = tanpa DM"`
 		AI             *bool     `json:"ai,omitempty" jsonschema:"true = AI menulis balasan komentarnya memakai persona yang diatur pengguna di web, dan comment_replies diabaikan"`
 		Enabled        *bool     `json:"enabled,omitempty" jsonschema:"bawaan true untuk aturan baru"`
 	}
@@ -98,7 +99,7 @@ type (
 		Note      string        `json:"note,omitempty" jsonschema:"sampaikan ke pengguna; komentar ada tetapi tidak bisa dibaca"`
 	}
 	replyOut struct {
-		Status  string `json:"status" jsonschema:"sent, failed (yang belum terkirim boleh dicoba lagi), atau uncertain (mungkin sudah terkirim; pengguna harus mengecek di Instagram)"`
+		Status  string `json:"status" jsonschema:"sent, failed (yang belum terkirim boleh dicoba lagi), atau uncertain (mungkin sudah terkirim; pengguna harus mengecek di platformnya)"`
 		Replied bool   `json:"replied"`
 		DMSent  bool   `json:"dm_sent"`
 		Error   string `json:"error,omitempty"`
@@ -116,7 +117,7 @@ func (s *Server) replyTools(srv *toolbox, u store.User) {
 	send := &mcp.ToolAnnotations{DestructiveHint: &yes, OpenWorldHint: &yes}
 	remove := &mcp.ToolAnnotations{DestructiveHint: &yes, OpenWorldHint: &no}
 
-	tool(srv, "list_platform_posts", "Daftar 50 post terbaru yang ada di akun Instagram beserta jumlah komentarnya, termasuk yang tidak dibuat lewat Siar.", fetch,
+	tool(srv, "list_platform_posts", "Daftar post terbaru yang ada di akun media sosial beserta jumlah komentarnya, termasuk yang tidak dibuat lewat Siar.", fetch,
 		func(ctx context.Context, in channelIn) (out platformPostsOut, err error) {
 			_, rep, token, err := s.replyChannel(ctx, u, in.ChannelID)
 			if err != nil {
@@ -129,7 +130,7 @@ func (s *Server) replyTools(srv *toolbox, u store.User) {
 			}
 			return out, err
 		})
-	tool(srv, "list_comments", "Baca komentar di satu post Instagram, terbaru dulu, beserta status balasannya di Siar.", fetch,
+	tool(srv, "list_comments", "Baca komentar di satu post media sosial, terbaru dulu, beserta status balasannya di Siar.", fetch,
 		func(ctx context.Context, in commentsIn) (out commentsOut, err error) {
 			c, rep, token, comments, err := s.comments(ctx, u, in.ChannelID, in.MediaID)
 			if err != nil {
@@ -141,7 +142,8 @@ func (s *Server) replyTools(srv *toolbox, u store.User) {
 					return out, err
 				}
 				if i := slices.IndexFunc(ms, func(m provider.MediaItem) bool { return m.ID == in.MediaID }); i >= 0 && ms[i].Comments > 0 {
-					out.Note = worker.HiddenNote(ms[i].Comments)
+					p, _ := s.Providers.Get(c.Provider)
+					out.Note = worker.HiddenNote(p, ms[i].Comments)
 				}
 			}
 			ids := make([]string, len(comments))
@@ -164,7 +166,7 @@ func (s *Server) replyTools(srv *toolbox, u store.User) {
 			}
 			return out, err
 		})
-	tool(srv, "reply_comment", "Balas satu komentar Instagram secara publik, kirim DM ke penulisnya, atau keduanya. Langsung terkirim; tunjukkan teksnya ke pengguna dan tunggu persetujuannya dulu.", send,
+	tool(srv, "reply_comment", "Balas satu komentar secara publik, kirim DM ke penulisnya, atau keduanya. Langsung terkirim; tunjukkan teksnya ke pengguna dan tunggu persetujuannya dulu.", send,
 		func(ctx context.Context, in replyIn) (replyOut, error) { return s.replyNow(ctx, u, in) })
 
 	tool(srv, "list_auto_replies", "Daftar aturan balasan otomatis dan riwayat balasan terakhir.", read, func(ctx context.Context, _ none) (out rulesOut, err error) {
@@ -199,7 +201,7 @@ func (s *Server) comments(ctx context.Context, u store.User, channelID, mediaID 
 		return
 	}
 	if !rep.CanReply(c.Scopes) {
-		err = fail(http.StatusUnprocessableEntity, "akun ini belum memberi izin membaca komentar dan mengirim pesan; minta pengguna membuka "+s.Config.PublicURL+"/replies lalu memilih Izinkan")
+		err = fail(http.StatusUnprocessableEntity, "akun ini belum memberi izin membaca dan membalas komentar; minta pengguna membuka "+s.Config.PublicURL+"/replies lalu memilih Izinkan")
 		return
 	}
 	if mediaID == "" {
@@ -228,6 +230,13 @@ func (s *Server) replyNow(ctx context.Context, u store.User, in replyIn) (out re
 	if err != nil {
 		return out, err
 	}
+	p, _ := s.Providers.Get(c.Provider)
+	if _, dm := rep.(provider.Messenger); !dm && in.DMText != "" {
+		return out, fail(http.StatusUnprocessableEntity, p.Name()+" tidak menyediakan DM untuk aplikasi; balas komentarnya saja")
+	}
+	if n := rep.ReplyLimits().Text; utf8.RuneCountInString(in.CommentReply) > n {
+		return out, fail(http.StatusUnprocessableEntity, fmt.Sprintf("balasan di %s maksimal %d karakter", p.Name(), n))
+	}
 	i := slices.IndexFunc(comments, func(cm provider.Comment) bool { return cm.ID == in.CommentID })
 	if i < 0 {
 		return out, fail(http.StatusNotFound, "komentar tidak ditemukan di post ini; ambil comment_id dari list_comments")
@@ -241,7 +250,7 @@ func (s *Server) replyNow(ctx context.Context, u store.User, in replyIn) (out re
 	}
 	j, err := s.Store.ClaimDirectReply(ctx, c.ID, in.MediaID, cm.ID, author(cm), cm.Text, in.CommentReply != "", in.DMText != "")
 	if errors.Is(err, store.ErrConflict) {
-		return out, fail(http.StatusConflict, "komentar ini sudah dibalas, sedang dibalas, atau perlu dicek di Instagram; lihat statusnya di list_comments")
+		return out, fail(http.StatusConflict, "komentar ini sudah dibalas, sedang dibalas, atau perlu dicek di platformnya; lihat statusnya di list_comments")
 	}
 	if err != nil {
 		return out, err

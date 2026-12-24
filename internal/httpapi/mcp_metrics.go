@@ -208,9 +208,9 @@ func (s *Server) analyst(ctx context.Context, u store.User, id string) (provider
 		return nil, provider.Token{}, err
 	}
 	p, _ := s.Providers.Get(c.Provider)
-	an, ok := p.(provider.Analyst)
+	an, ok := provider.Supported[provider.Analyst](p, c.AccountID)
 	if !ok {
-		return nil, provider.Token{}, fail(http.StatusBadRequest, "metrik baru tersedia untuk Instagram")
+		return nil, provider.Token{}, fail(http.StatusBadRequest, "metrik belum tersedia untuk akun ini")
 	}
 	if !an.CanMeasure(c.Scopes) {
 		link := s.Config.PublicURL + "/api/oauth/" + c.Provider + "/start?metrics=1"
@@ -225,7 +225,7 @@ func (s *Server) analyst(ctx context.Context, u store.User, id string) (provider
 
 func (s *Server) metricAccess(c store.Channel) string {
 	p, _ := s.Providers.Get(c.Provider)
-	an, ok := p.(provider.Analyst)
+	an, ok := provider.Supported[provider.Analyst](p, c.AccountID)
 	switch {
 	case !ok:
 		return ""

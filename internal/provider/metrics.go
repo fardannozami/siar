@@ -45,7 +45,7 @@ func (p *Instagram) MetricsAuthURL(state string, replies bool) string {
 }
 
 func (*Instagram) CanMeasure(scopes string) bool {
-	return strings.Contains(","+scopes+",", ","+instagramMetricScope+",")
+	return hasScopes(scopes, instagramMetricScope)
 }
 
 // instagramMetrics: nama Meta -> nama Siar beserta pengalinya. Lewat field

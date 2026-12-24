@@ -21,10 +21,20 @@ type Error struct {
 	Status int // status HTTP, 0 bila tidak ada respons
 	Msg    string
 	Err    error
+	// NotSent: gagal sebelum langkah yang mengirim, jadi aman diulang apa pun penyebabnya.
+	NotSent bool
 }
 
 func (e *Error) Error() string { return e.Msg }
 func (e *Error) Unwrap() error { return e.Err }
+
+func notSent(err error) error {
+	e := Error{Kind: KindOf(err), Msg: err.Error(), Err: err, NotSent: true}
+	if pe, ok := errors.AsType[*Error](err); ok {
+		e.Status = pe.Status
+	}
+	return &e
+}
 
 func permanent(format string, a ...any) error {
 	return &Error{Kind: Permanent, Msg: fmt.Sprintf(format, a...)}

@@ -107,13 +107,17 @@ func (s *Server) listChannels(w http.ResponseWriter, r *http.Request, u store.Us
 	cs, err := s.Store.ListChannels(r.Context(), u.ID)
 	for i := range cs {
 		cs[i].Replies, cs[i].Metrics = s.replyAccess(cs[i]), s.metricAccess(cs[i])
+		if _, rep, ok := s.replier(cs[i]); ok {
+			_, cs[i].DM = rep.(provider.Messenger)
+			cs[i].ReplyMax = rep.ReplyLimits().Text
+		}
 	}
 	return list(w, cs, err)
 }
 
 // replyAccess kosong bila platformnya tidak mendukung balasan komentar.
 func (s *Server) replyAccess(c store.Channel) string {
-	_, rep, ok := s.replier(c.Provider)
+	_, rep, ok := s.replier(c)
 	switch {
 	case !ok:
 		return ""

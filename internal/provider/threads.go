@@ -28,10 +28,14 @@ func (*Threads) ID() string                   { return "threads" }
 func (*Threads) Name() string                 { return "Threads" }
 func (*Threads) RefreshBefore() time.Duration { return 30 * 24 * time.Hour }
 
-func (p *Threads) AuthURL(state string) string {
+const threadsScopes = "threads_basic,threads_content_publish"
+
+func (p *Threads) AuthURL(state string) string { return p.authURL(state) }
+
+func (p *Threads) authURL(state string, extra ...string) string {
 	return p.AuthBase + "/oauth/authorize?" + url.Values{
 		"client_id": {p.ClientID}, "redirect_uri": {p.Redirect}, "response_type": {"code"},
-		"scope": {"threads_basic,threads_content_publish"}, "state": {state},
+		"scope": {strings.Join(append([]string{threadsScopes}, extra...), ",")}, "state": {state},
 	}.Encode()
 }
 
@@ -46,7 +50,15 @@ func (p *Threads) Exchange(ctx context.Context, code string) (Token, error) {
 	if err := metaGet(ctx, p.Graph+"/access_token", short.Access, url.Values{"grant_type": {"th_exchange_token"}, "client_secret": {p.Secret}}, &long); err != nil {
 		return Token{}, err
 	}
-	return Token{Access: long.Access, ExpiresAt: expiry(long.Expires), Subject: short.UserID.String()}, nil
+	// Respons token tidak menyebut izin yang diberikan. Gagal membacanya hanya
+	// membuat fitur tambahan terkunci, bukan menggagalkan penghubungan.
+	var info struct {
+		Data struct {
+			Scopes []string `json:"scopes"`
+		} `json:"data"`
+	}
+	_ = metaGet(ctx, p.Graph+"/debug_token", long.Access, url.Values{"input_token": {long.Access}}, &info)
+	return Token{Access: long.Access, ExpiresAt: expiry(long.Expires), Subject: short.UserID.String(), Scopes: strings.Join(info.Data.Scopes, ",")}, nil
 }
 
 func (p *Threads) Refresh(ctx context.Context, t Token) (Token, error) {

@@ -71,7 +71,8 @@ type (
 		Name     string `json:"name"`
 		Username string `json:"username,omitempty"`
 		Status   string `json:"status" jsonschema:"active, atau needs_reconnect bila pengguna harus menghubungkan ulang akun di web Siar"`
-		Replies  string `json:"comment_replies,omitempty" jsonschema:"ready = komentar bisa dibaca dan dibalas; needs_permission = pengguna harus memberi izin dulu di halaman Balas otomatis di web Siar; kosong = platform belum didukung"`
+		Replies  string `json:"comment_replies,omitempty" jsonschema:"ready = komentar bisa dibaca dan dibalas; needs_permission = pengguna harus memberi izin dulu di halaman Balas otomatis di web Siar; kosong = akun ini belum didukung"`
+		CanDM    bool   `json:"can_dm,omitempty" jsonschema:"bisa mengirim DM ke penulis komentar"`
 		Metrics  string `json:"metrics,omitempty" jsonschema:"ready = metrik bisa dibaca; needs_permission = pengguna harus memberi izin dulu; kosong = platform belum didukung"`
 		Problem  string `json:"comment_replies_error,omitempty" jsonschema:"masalah saat terakhir memeriksa komentar untuk aturan otomatis"`
 	}
@@ -185,7 +186,11 @@ func (s *Server) mcpServer(u store.User, readOnly bool) *mcp.Server {
 		cs, err := s.Store.ListChannels(ctx, u.ID)
 		out.Channels = []channelView{}
 		for _, c := range cs {
-			out.Channels = append(out.Channels, channelView{c.ID, c.Provider, c.Name, c.Username, c.Status, s.replyAccess(c), s.metricAccess(c), c.ReplyError})
+			dm := false
+			if _, rep, ok := s.replier(c); ok {
+				_, dm = rep.(provider.Messenger)
+			}
+			out.Channels = append(out.Channels, channelView{c.ID, c.Provider, c.Name, c.Username, c.Status, s.replyAccess(c), dm, s.metricAccess(c), c.ReplyError})
 		}
 		return out, err
 	})

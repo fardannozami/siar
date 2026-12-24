@@ -56,9 +56,9 @@ function result(l: ReplyLog): string {
     <template v-else>
       <p v-for="c in troubled" :key="c.id" class="notice" role="alert">{{ c.name }}: {{ c.reply_error }}</p>
 
-      <div v-if="!usable.length" class="empty"><Icon name="reply" :size="24" /><strong>Hubungkan Instagram dulu</strong><span>Balasan otomatis bekerja untuk akun Instagram Business atau Creator.</span><RouterLink to="/channels" class="btn go">Buka Kanal</RouterLink></div>
+      <div v-if="!usable.length" class="empty"><Icon name="reply" :size="24" /><strong>Hubungkan akun dulu</strong><span>Balasan otomatis bekerja untuk Instagram (akun Business atau Creator) dan Threads.</span><RouterLink to="/channels" class="btn go">Buka Kanal</RouterLink></div>
       <section v-if="locked.length" class="card pad stack">
-        <div><h2>Beri izin membaca komentar</h2><p class="muted">Siar perlu izin tambahan dari Instagram untuk membaca komentar, membalasnya, dan mengirim DM. Izin untuk menerbitkan post tidak berubah.</p></div>
+        <div><h2>Beri izin membaca komentar</h2><p class="muted">Siar perlu izin tambahan untuk membaca dan membalas komentar{{ locked.some((c) => c.dm) ? ', serta mengirim DM di Instagram' : '' }}. Izin untuk menerbitkan post tidak berubah.</p></div>
         <a v-for="c in locked" :key="c.id" class="btn" :class="{ primary: !ready.length }" :href="`/api/oauth/${c.provider}/start?replies=1${c.metrics === 'ready' ? '&metrics=1' : ''}`" @click="remember"><PlatformBadge :id="c.provider" />Izinkan @{{ c.username || c.name }}</a>
       </section>
 
@@ -74,7 +74,7 @@ function result(l: ReplyLog): string {
           </div>
         </div>
       </section>
-      <div v-else-if="ready.length" class="empty"><Icon name="reply" :size="24" /><strong>Belum ada aturan</strong><span>Contoh: komentar berisi "link" dibalas dan dikirimi tautan lewat DM.</span><RouterLink to="/replies/new" class="btn primary go">Buat aturan</RouterLink></div>
+      <div v-else-if="ready.length" class="empty"><Icon name="reply" :size="24" /><strong>Belum ada aturan</strong><span>Contoh: komentar berisi "link" dibalas {{ ready.some((c) => c.dm) ? 'dan dikirimi tautan lewat DM' : 'dengan tautannya' }}.</span><RouterLink to="/replies/new" class="btn primary go">Buat aturan</RouterLink></div>
 
       <RouterLink v-if="ready.length" to="/replies/persona" class="card persona"><Icon name="assistant" /><span class="grow"><span>Balasan AI</span><span class="muted small">Layanan AI, gaya bicara, dan info untuk menjawab komentar</span></span><Icon name="next" /></RouterLink>
 
@@ -89,7 +89,7 @@ function result(l: ReplyLog): string {
           </div>
         </div>
       </section>
-      <p v-if="ready.length" class="muted small foot">Komentar diperiksa sekitar sekali semenit. Tiap orang dibalas sekali per post untuk satu aturan.</p>
+      <p v-if="ready.length" class="muted small foot">Komentar diperiksa sekitar sekali semenit di Instagram dan tiap beberapa menit di platform lain. Tiap orang dibalas sekali per post untuk satu aturan.</p>
     </template>
   </div>
 </template>

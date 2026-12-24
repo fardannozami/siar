@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -12,10 +13,10 @@ import (
 	"github.com/fardannozami/siar/internal/store"
 )
 
-func (s *Server) replier(id string) (provider.Provider, provider.Replier, bool) {
-	p, ok := s.Providers.Get(id)
-	r, can := p.(provider.Replier)
-	return p, r, ok && can
+func (s *Server) replier(c store.Channel) (provider.Provider, provider.Replier, bool) {
+	p, _ := s.Providers.Get(c.Provider)
+	r, ok := provider.Supported[provider.Replier](p, c.AccountID)
+	return p, r, ok
 }
 
 // replyChannel menyiapkan kanal beserta token untuk membaca post dan komentarnya.
@@ -23,9 +24,9 @@ func (s *Server) replyChannel(ctx context.Context, u store.User, id string) (c s
 	if c, err = s.Store.GetChannel(ctx, u.ID, id); err != nil {
 		return c, nil, t, err
 	}
-	p, rep, ok := s.replier(c.Provider)
+	p, rep, ok := s.replier(c)
 	if !ok {
-		return c, nil, t, fail(http.StatusBadRequest, "platform ini belum mendukung balasan komentar")
+		return c, nil, t, fail(http.StatusBadRequest, "akun ini belum mendukung balasan komentar")
 	}
 	t, err = s.Store.FreshToken(ctx, c.ID, p, false)
 	return c, rep, t, err
@@ -112,7 +113,7 @@ func (s *Server) saveRule(ctx context.Context, u store.User, in store.AutoReply)
 		msg = "maksimal 20 variasi balasan, masing-masing 1.000 karakter"
 	case len(in.DMText) > maxDM:
 		msg = "DM terlalu panjang; maksimal sekitar 950 karakter"
-	case len(in.MediaID) > 64 || strings.Trim(in.MediaID, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != "":
+	case len(in.MediaID) > 64 || strings.Trim(in.MediaID, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-:") != "":
 		msg = "post tidak valid"
 	}
 	if msg != "" {
@@ -122,9 +123,15 @@ func (s *Server) saveRule(ctx context.Context, u store.User, in store.AutoReply)
 	if err != nil {
 		return in, err
 	}
-	_, rep, ok := s.replier(c.Provider)
+	p, rep, ok := s.replier(c)
 	if !ok {
-		return in, fail(http.StatusUnprocessableEntity, "platform ini belum mendukung balasan otomatis")
+		return in, fail(http.StatusUnprocessableEntity, "akun ini belum mendukung balasan otomatis")
+	}
+	if _, dm := rep.(provider.Messenger); !dm && in.DMText != "" {
+		return in, fail(http.StatusUnprocessableEntity, p.Name()+" tidak menyediakan DM untuk aplikasi; isi balasan komentarnya saja")
+	}
+	if n := rep.ReplyLimits().Text; slices.ContainsFunc(in.CommentReplies, long(n)) {
+		return in, fail(http.StatusUnprocessableEntity, fmt.Sprintf("balasan di %s maksimal %d karakter", p.Name(), n))
 	}
 	if in.AI && in.Enabled {
 		if _, err := s.writer(ctx, u); err != nil {
@@ -132,7 +139,7 @@ func (s *Server) saveRule(ctx context.Context, u store.User, in store.AutoReply)
 		}
 	}
 	if in.Enabled && !rep.CanReply(c.Scopes) {
-		return in, fail(http.StatusUnprocessableEntity, "akun ini belum memberi izin membaca komentar dan mengirim pesan")
+		return in, fail(http.StatusUnprocessableEntity, "akun ini belum memberi izin membaca dan membalas komentar")
 	}
 	return s.Store.SaveAutoReply(ctx, u.ID, in)
 }

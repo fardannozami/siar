@@ -18,14 +18,17 @@ type Channel struct {
 	Status    string     `json:"status"`
 	ExpiresAt *time.Time `json:"token_expires_at"`
 	Scopes    string     `json:"-"`
+	AccountID string     `json:"-"` // ID akun di platform
 	// Balasan otomatis: kapan komentar terakhir diperiksa dan masalahnya bila ada.
 	ReplyCheckedAt *time.Time `json:"reply_checked_at"`
 	ReplyError     string     `json:"reply_error"`
 	Replies        string     `json:"replies,omitempty" db:"-"` // "ready" | "needs_permission"; diisi lapisan API
 	Metrics        string     `json:"metrics,omitempty" db:"-"` // sama seperti Replies
+	DM             bool       `json:"dm" db:"-"`                // bisa mengirim DM ke penulis komentar
+	ReplyMax       int        `json:"reply_max,omitempty" db:"-"`
 }
 
-const channelCols = `id, provider, name, username, avatar_url, status, token_expires_at, scopes, reply_checked_at, reply_error`
+const channelCols = `id, provider, name, username, avatar_url, status, token_expires_at, scopes, external_id, reply_checked_at, reply_error`
 
 func (s *Store) ListChannels(ctx context.Context, userID string) ([]Channel, error) {
 	rows, _ := s.db.Query(ctx, `SELECT `+channelCols+` FROM channels

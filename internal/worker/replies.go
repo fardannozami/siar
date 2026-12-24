@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
 	"strings"
 	"time"
@@ -31,8 +32,10 @@ const (
 
 // replyState mengingat hasil putaran sebelumnya agar panggilan API hemat.
 type replyState struct {
-	seen  map[string]int    // kanal|post -> jumlah komentar saat terakhir diperiksa
-	notes map[string]string // kanal -> peringatan yang tetap berlaku
+	seen  map[string]int       // kanal|post -> jumlah komentar saat terakhir diperiksa
+	notes map[string]string    // kanal -> peringatan yang tetap berlaku
+	round map[string]int       // kanal -> berapa kali sudah diperiksa
+	next  map[string]time.Time // kanal -> paling cepat diperiksa lagi
 }
 
 // replies memeriksa komentar baru secara berkala. Polling dipakai, bukan
@@ -41,14 +44,10 @@ func (w *Worker) replies(ctx context.Context) {
 	if w.ReplyInterval <= 0 {
 		return
 	}
-	st := replyState{map[string]int{}, map[string]string{}}
+	st := replyState{map[string]int{}, map[string]string{}, map[string]int{}, map[string]time.Time{}}
 	t := time.NewTicker(w.ReplyInterval)
 	defer t.Stop()
-	for round := 0; ; round++ {
-		if round%fullSweep == 0 {
-			clear(st.seen)
-			clear(st.notes)
-		}
+	for {
 		if err := w.Store.ExpireReplies(ctx); err != nil && ctx.Err() == nil {
 			slog.Error("gagal menandai balasan yang terhenti", "err", err)
 		}
@@ -60,6 +59,14 @@ func (w *Worker) replies(ctx context.Context) {
 			if ctx.Err() != nil {
 				return
 			}
+			if time.Now().Before(st.next[c.ID]) {
+				continue
+			}
+			if st.round[c.ID]%fullSweep == 0 {
+				maps.DeleteFunc(st.seen, func(k string, _ int) bool { return strings.HasPrefix(k, c.ID+"|") })
+				delete(st.notes, c.ID)
+			}
+			st.round[c.ID]++
 			w.replyChannel(ctx, c, st)
 		}
 		select {
@@ -92,10 +99,11 @@ func (w *Worker) replyChannel(ctx context.Context, c store.ReplyChannel, st repl
 
 func (w *Worker) checkComments(ctx context.Context, c store.ReplyChannel, st replyState) error {
 	p, ok := w.Providers.Get(c.Provider)
-	r, can := p.(provider.Replier)
+	r, can := provider.Supported[provider.Replier](p, c.AccountID)
 	if !ok || !can {
-		return &provider.Error{Kind: provider.Permanent, Msg: "Platform ini belum mendukung balasan otomatis"}
+		return &provider.Error{Kind: provider.Permanent, Msg: "Akun ini belum mendukung balasan otomatis"}
 	}
+	st.next[c.ID] = time.Now().Add(r.ReplyLimits().Every)
 	token, err := w.Store.FreshToken(ctx, c.ID, p, false)
 	if err != nil {
 		return err
@@ -106,7 +114,7 @@ func (w *Worker) checkComments(ctx context.Context, c store.ReplyChannel, st rep
 	}
 	for _, rule := range c.Rules { // post lama yang ditunjuk aturan tetap diperiksa
 		if rule.MediaID != "" && !hasMedia(recent, rule.MediaID) {
-			recent = append(recent, provider.MediaItem{ID: rule.MediaID, Comments: -1})
+			recent = append(recent, provider.MediaItem{ID: rule.MediaID, Comments: provider.UnknownCount})
 		}
 	}
 	writer, err := Writer(ctx, w.Store, c.UserID, w.AILocal)
@@ -151,7 +159,7 @@ func (w *Worker) checkComments(ctx context.Context, c store.ReplyChannel, st rep
 			continue
 		}
 		if len(comments) == 0 && m.Comments > 0 {
-			st.notes[c.ID] = HiddenNote(m.Comments)
+			st.notes[c.ID] = HiddenNote(p, m.Comments)
 		}
 		if len(comments) > 0 {
 			readable = true
@@ -238,6 +246,8 @@ func (w *Worker) compose(ctx context.Context, c store.ReplyChannel, writer *ai.C
 		} else if e, ok := errors.AsType[*ai.Error](err); j.Attempts >= maxReplyAttempts && !(ok && e.Limited() && j.Attempts < maxQuotaAttempts) {
 			status = "failed"
 		}
+	case utf8.RuneCountInString(d.Text) > r.ReplyLimits().Text:
+		msg = "Balasan AI terlalu panjang"
 	case d.Text != "":
 		j.ReplyText = strings.ReplaceAll(d.Text, "{username}", mention(j.Author))
 		return true
@@ -252,10 +262,13 @@ func (w *Worker) compose(ctx context.Context, c store.ReplyChannel, writer *ai.C
 	return false
 }
 
-// HiddenNote menjelaskan komentar yang dihitung Instagram tetapi tidak dibagikan ke aplikasi.
-func HiddenNote(n int) string {
-	return fmt.Sprintf("Instagram melaporkan %d komentar di sebuah post, tetapi tidak membagikan isinya. "+
-		"Selama aplikasi Meta belum disetujui, komentar dari akun yang bukan penguji mungkin tidak terlihat.", n)
+// HiddenNote menjelaskan komentar yang dihitung platform tetapi tidak dibagikan ke aplikasi.
+func HiddenNote(p provider.Provider, n int) string {
+	why := "Mungkin komentarnya ditahan untuk ditinjau atau sudah dihapus."
+	if p.ID() == "instagram" {
+		why = "Selama aplikasi Meta belum disetujui, komentar dari akun yang bukan penguji mungkin tidak terlihat."
+	}
+	return fmt.Sprintf("%s melaporkan %d komentar di sebuah post, tetapi tidak membagikan isinya. %s", p.Name(), n, why)
 }
 
 // SendReply mengirim balasan komentar lalu DM dan mencatat hasilnya. Yang sudah
@@ -278,7 +291,9 @@ func SendReply(ctx context.Context, st *store.Store, r provider.Replier, t provi
 		}
 	}
 	if j.DMText != "" && !j.DMSent {
-		if err := r.DirectMessage(ctx, t, accountID, j.CommentID, name.Replace(j.DMText)); err != nil {
+		if m, ok := r.(provider.Messenger); !ok {
+			errs = append(errs, &provider.Error{Kind: provider.Permanent, NotSent: true, Msg: "DM: platform ini tidak menyediakannya untuk aplikasi"})
+		} else if err := m.DirectMessage(ctx, t, accountID, j.CommentID, name.Replace(j.DMText)); err != nil {
 			errs = append(errs, fmt.Errorf("DM: %w", err))
 		} else {
 			j.DMSent = true
@@ -309,7 +324,7 @@ func SendReply(ctx context.Context, st *store.Store, r provider.Replier, t provi
 }
 
 func mention(author string) string {
-	if author == "" || strings.Trim(author, "0123456789") == "" { // hanya ID, bukan username
+	if author == "" || strings.Trim(author, "0123456789") == "" || strings.Contains(author, ":") { // hanya ID, bukan username
 		return "kak"
 	}
 	return "@" + author

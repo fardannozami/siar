@@ -17,9 +17,11 @@ type MediaItem struct {
 	Caption   string    `json:"caption"`
 	Thumbnail string    `json:"thumbnail"`
 	URL       string    `json:"url"`
-	Comments  int       `json:"comments"`
+	Comments  int       `json:"comments"` // UnknownCount bila ada tetapi jumlahnya tidak diberikan
 	CreatedAt time.Time `json:"created_at"`
 }
+
+const UnknownCount = -1
 
 type Comment struct {
 	ID, Text, Username, UserID string
@@ -35,8 +37,41 @@ type Replier interface {
 	// Comments mengembalikan komentar tingkat atas sejak waktu tertentu.
 	Comments(ctx context.Context, t Token, mediaID string, since time.Time) ([]Comment, error)
 	ReplyComment(ctx context.Context, t Token, commentID, text string) error
-	// DirectMessage mengirim DM ke penulis komentar.
+	ReplyLimits() ReplyLimits
+}
+
+type ReplyLimits struct {
+	Text  int           // panjang balasan maksimal
+	Every time.Duration // jeda minimal antarpemeriksaan; nol = tiap putaran
+}
+
+// Messenger diimplementasikan platform yang bisa mengirim DM ke penulis komentar.
+type Messenger interface {
 	DirectMessage(ctx context.Context, t Token, accountID, commentID, text string) error
+	// OwnMessages mengembalikan DM yang ditulis pemilik akun, tanpa pesan lawan bicaranya.
+	OwnMessages(ctx context.Context, t Token, username string) ([]string, error)
+}
+
+// Selective diimplementasikan platform yang fitur komentar dan metriknya hanya
+// ada untuk sebagian jenis akun.
+type Selective interface{ Supports(accountID string) bool }
+
+// Supported mengembalikan p sebagai T bila platform dan akunnya mendukung.
+func Supported[T any](p Provider, accountID string) (T, bool) {
+	v, ok := p.(T)
+	if s, limited := p.(Selective); ok && limited && !s.Supports(accountID) {
+		return v, false
+	}
+	return v, ok
+}
+
+func hasScopes(granted string, need ...string) bool {
+	for _, s := range need {
+		if !strings.Contains(","+granted+",", ","+s+",") {
+			return false
+		}
+	}
+	return true
 }
 
 // OwnReply adalah balasan yang pernah ditulis pemilik akun di bawah komentar orang lain.
@@ -45,15 +80,13 @@ type OwnReply struct{ CommentID, Comment, Reply string }
 // VoiceSource diimplementasikan platform yang bisa membaca balasan lama pemilik akun.
 type VoiceSource interface {
 	OwnReplies(ctx context.Context, t Token, username string, media []MediaItem) ([]OwnReply, error)
-	// OwnMessages mengembalikan DM yang ditulis pemilik akun, tanpa pesan lawan bicaranya.
-	OwnMessages(ctx context.Context, t Token, username string) ([]string, error)
 }
 
 // Undelivered bernilai true bila kegagalan membuktikan pesan belum terkirim:
 // platform menolaknya dengan jelas, atau koneksi tidak pernah terbentuk.
 func Undelivered(err error) bool {
 	if e, ok := errors.AsType[*Error](err); ok {
-		return e.Status >= 400 && e.Status < 500 && e.Status != http.StatusRequestTimeout
+		return e.NotSent || e.Status >= 400 && e.Status < 500 && e.Status != http.StatusRequestTimeout
 	}
 	op, ok := errors.AsType[*net.OpError](err)
 	return ok && op.Op == "dial"
@@ -65,14 +98,8 @@ func (p *Instagram) ReplyAuthURL(state string) string {
 	return p.authURL(state, append([]string{instagramScopes}, instagramReplyScopes...)...)
 }
 
-func (*Instagram) CanReply(scopes string) bool {
-	for _, s := range instagramReplyScopes {
-		if !strings.Contains(","+scopes+",", ","+s+",") {
-			return false
-		}
-	}
-	return true
-}
+func (*Instagram) CanReply(scopes string) bool { return hasScopes(scopes, instagramReplyScopes...) }
+func (*Instagram) ReplyLimits() ReplyLimits    { return ReplyLimits{Text: 1000} }
 
 // metaTime membaca format waktu Meta, yang offsetnya tanpa titik dua.
 type metaTime struct{ time.Time }
@@ -275,6 +302,7 @@ func (p *Instagram) DirectMessage(ctx context.Context, t Token, accountID, comme
 
 func (p *Demo) ReplyAuthURL(state string) string { return p.AuthURL(state) }
 func (*Demo) CanReply(string) bool               { return true }
+func (*Demo) ReplyLimits() ReplyLimits           { return ReplyLimits{Text: 1000} }
 
 func (*Demo) RecentMedia(context.Context, Token) ([]MediaItem, error) {
 	return []MediaItem{{ID: "demo-post", Caption: "Post contoh", Comments: int(time.Now().Unix() / 60), CreatedAt: time.Now().Add(-time.Hour)}}, nil

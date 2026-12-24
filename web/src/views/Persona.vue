@@ -83,12 +83,13 @@ async function attempt() {
   try { draft.value = await api('POST', `${path.value}/try`, { ...body(), comment: comment.value }) } catch (e) { tryError.value = message(e) } finally { trying.value = false }
 }
 
+const account = computed(() => channels.value.find((c) => c.id === channel.value))
 const origin = computed(() => {
   const p = saved.value!, replies = p.examples.length + p.pasted.length
   const parts = [replies && `${replies} balasan komentar`, p.dms && `${p.dms} DM`, p.captions && `${p.captions} caption`].filter(Boolean)
   if (!parts.length) return 'Belum ada tulisan Anda yang bisa dipelajari, jadi bawaannya memakai gaya umum.'
-  const missing = [!replies && 'balasan komentar', !p.dms && 'DM'].filter(Boolean).join(' dan ')
-  return `Bawaan dipelajari dari ${new Intl.ListFormat('id-ID').format(parts as string[])} Anda.${missing ? ` Belum ada ${missing} yang bisa dibaca dari Instagram.` : ''}`
+  const missing = [!replies && 'balasan komentar', account.value?.dm && !p.dms && 'DM'].filter(Boolean).join(' dan ')
+  return `Bawaan dipelajari dari ${new Intl.ListFormat('id-ID').format(parts as string[])} Anda.${missing ? ` Belum ada ${missing} yang bisa dibaca dari akun ini.` : ''}`
 })
 </script>
 
@@ -123,7 +124,7 @@ const origin = computed(() => {
       </form>
 
       <form v-if="saved.ready" class="card pad stack tight try" @submit.prevent="attempt">
-        <div><h2>Coba dulu</h2><p class="muted small">Memakai isian di atas. Tidak ada yang dikirim ke Instagram.</p></div>
+        <div><h2>Coba dulu</h2><p class="muted small">Memakai isian di atas. Tidak ada yang diterbitkan.</p></div>
         <div class="ask"><input v-model="comment" class="input" aria-label="Contoh komentar" placeholder="Kak, ini pakai apa?" maxlength="2200" required /><button class="btn" :disabled="trying || learning">{{ trying ? 'Menulis…' : 'Lihat balasan' }}</button></div>
         <p v-if="tryError" class="error small" role="alert">{{ tryError }}</p>
         <div v-if="draft" aria-live="polite"><p v-if="draft.text" class="learned">{{ draft.text }}</p><p v-else class="muted">Dilewati: {{ draft.reason }}</p></div>

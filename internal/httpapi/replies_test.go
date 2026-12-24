@@ -167,3 +167,43 @@ func TestAutoReply(t *testing.T) {
 	e.call(e.c, "DELETE", "/api/auto-replies/"+saved.ID, nil, 200, nil)
 	logs(5) // riwayat tetap ada, jadi aturan baru tidak membalas komentar yang sama
 }
+
+// tanpaDM meniru platform yang tidak menyediakan DM untuk aplikasi.
+type tanpaDM struct {
+	provider.Provider
+	provider.Replier
+}
+
+func (tanpaDM) ReplyLimits() provider.ReplyLimits { return provider.ReplyLimits{Text: 10} }
+
+func TestRepliesWithoutDM(t *testing.T) {
+	e := newEnv(t)
+	ch := e.connect(e.c)
+	in := &inbox{}
+	in.add("c1", "budi", "mau", time.Now().Add(-time.Minute))
+	*e.reg = *provider.NewRegistry(tanpaDM{in, in})
+
+	var cs []store.Channel
+	e.call(e.c, "GET", "/api/channels", nil, 200, &cs)
+	if cs[0].DM || cs[0].ReplyMax != 10 || cs[0].Replies != "ready" {
+		t.Fatalf("%+v", cs[0])
+	}
+	rule := store.AutoReply{ChannelID: ch.ID, Match: "word", Keywords: []string{"mau"}, CommentReplies: []string{"siap"}, DMText: "halo", Enabled: true}
+	e.call(e.c, "POST", "/api/auto-replies", rule, 422, nil)
+	rule.DMText, rule.CommentReplies = "", []string{"lebih dari sepuluh"}
+	e.call(e.c, "POST", "/api/auto-replies", rule, 422, nil)
+	rule.CommentReplies = []string{"siap"}
+	e.call(e.c, "POST", "/api/auto-replies", rule, 200, nil)
+
+	mc := e.mcp(e.token(e.c).Token)
+	args := map[string]any{"channel_id": ch.ID, "media_id": "m1", "comment_id": "c1", "dm_text": "halo"}
+	e.use(mc, "reply_comment", args, "tidak menyediakan DM", nil)
+	delete(args, "dm_text")
+	args["comment_reply"] = "lebih dari sepuluh"
+	e.use(mc, "reply_comment", args, "maksimal 10", nil)
+	args["comment_reply"] = "siap"
+	e.use(mc, "reply_comment", args, "", nil)
+	if len(in.replies) != 1 || len(in.dms) != 0 {
+		t.Fatalf("%v %v", in.replies, in.dms)
+	}
+}

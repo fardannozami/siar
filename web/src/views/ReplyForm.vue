@@ -20,6 +20,7 @@ const error = ref('')
 const busy = ref(false)
 const form = reactive({ channel_id: '', match: 'word' as string, keywords: '', scope: 'all', media_id: '', media_label: '', reply: true, how: 'text' as string, replies: [''], dm: true, dm_text: '', enabled: true })
 
+const channel = computed(() => channels.value.find((c) => c.id === form.channel_id))
 const modes = [{ id: 'word', label: 'Memuat kata' }, { id: 'exact', label: 'Persis sama' }, { id: 'any', label: 'Semua' }]
 const hint = computed(() => ({
   word: 'Pisahkan dengan koma. Kata "link" cocok dengan "Minta LINK dong", tetapi tidak dengan "linkedin".',
@@ -60,7 +61,7 @@ async function save() {
     await api(id ? 'PUT' : 'POST', `/auto-replies${id ? `/${id}` : ''}`, {
       channel_id: form.channel_id, match: form.match, keywords: form.keywords.split(','), enabled: form.enabled,
       media_id: form.scope === 'one' ? form.media_id : '', media_label: form.media_label,
-      ai: form.reply && form.how === 'ai', comment_replies: form.reply && form.how === 'text' ? form.replies : [], dm_text: form.dm ? form.dm_text : '',
+      ai: form.reply && form.how === 'ai', comment_replies: form.reply && form.how === 'text' ? form.replies : [], dm_text: form.dm && channel.value?.dm ? form.dm_text : '',
     })
     router.push('/replies')
   } catch (e) { error.value = message(e) } finally { busy.value = false }
@@ -106,14 +107,14 @@ async function remove() {
           <p v-if="form.how === 'ai'" class="muted small">AI membalas tiap komentar dengan gaya bicara Anda dan langsung tayang. Spam, hinaan, dan pertanyaan yang tidak bisa dijawabnya dilewati. <RouterLink :to="`/replies/persona?channel=${form.channel_id}`">Atur layanan dan gaya bicaranya</RouterLink></p>
           <template v-else>
           <div v-for="(_, i) in form.replies" :key="i" class="variant">
-            <textarea v-model="form.replies[i]" class="input" :aria-label="`Balasan ${i + 1}`" placeholder="Sudah aku kirim lewat DM ya {username}" maxlength="1000" />
+            <textarea v-model="form.replies[i]" class="input" :aria-label="`Balasan ${i + 1}`" :placeholder="channel?.dm ? 'Sudah aku kirim lewat DM ya {username}' : 'Makasih {username}, ini tautannya: https://…'" :maxlength="channel?.reply_max" />
             <button v-if="form.replies.length > 1" type="button" class="btn pill icon" :aria-label="`Hapus balasan ${i + 1}`" @click="form.replies.splice(i, 1)"><Icon name="close" /></button>
           </div>
           <div class="more"><button v-if="form.replies.length < 20" type="button" class="btn pill" @click="form.replies.push('')"><Icon name="plus" />Variasi</button><span class="muted small">Siar memilih satu variasi secara acak.</span></div>
           </template>
         </div>
       </section>
-      <section class="card">
+      <section v-if="channel?.dm" class="card">
         <label class="toggle"><span>Kirim DM ke penulisnya</span><input v-model="form.dm" type="checkbox" class="switch" role="switch" /></label>
         <div v-if="form.dm" class="inner"><textarea v-model="form.dm_text" class="input" aria-label="Isi DM" placeholder="Hai {username}, ini tautannya: https://…" maxlength="950" /></div>
       </section>
