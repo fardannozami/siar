@@ -56,7 +56,7 @@ func (p *TikTok) authURL(state string, extra ...string) string {
 	return p.AuthBase + "/v2/auth/authorize/?" + url.Values{
 		"client_key": {p.ClientKey}, "redirect_uri": {p.Redirect}, "response_type": {"code"},
 		"disable_auto_auth": {"1"}, // tanpa ini halaman izin dilewati bila pengguna pernah menyetujui
-		"scope": {strings.Join(append([]string{"user.info.basic", "video.publish"}, extra...), ",")}, "state": {state},
+		"scope":             {strings.Join(append([]string{"user.info.basic", "video.publish"}, extra...), ",")}, "state": {state},
 	}.Encode()
 }
 
@@ -78,6 +78,20 @@ func (p *TikTok) Exchange(ctx context.Context, code string) (Token, error) {
 func (p *TikTok) Refresh(ctx context.Context, t Token) (Token, error) {
 	n, err := p.token(ctx, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {t.Refresh}})
 	return n, refreshFailed(err)
+}
+
+// Revoke mencabut izin Siar di akun TikTok pengguna.
+func (p *TikTok) Revoke(ctx context.Context, t Token) error {
+	form := url.Values{"client_key": {p.ClientKey}, "client_secret": {p.Secret}, "token": {t.Access}}
+	res, err := call(ctx, request{method: http.MethodPost, url: p.API + "/v2/oauth/revoke/", form: form}, nil)
+	if err != nil {
+		return err
+	}
+	var v struct{ Error string }
+	if json.Unmarshal(res.body, &v) == nil && v.Error != "" { // bisa dibalas 200; sukses berisi {} atau kosong
+		return &Error{Kind: Permanent, Status: res.status, Msg: errorMessage(res.body)}
+	}
+	return nil
 }
 
 // api menangani amplop {data, error}; error.code bisa terisi walau HTTP 200.

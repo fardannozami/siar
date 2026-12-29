@@ -91,6 +91,11 @@ type Provider interface {
 	Step(ctx context.Context, j *Job) (Result, error)
 }
 
+// Revoker dimiliki platform yang izinnya bisa dicabut dari sisi aplikasi.
+type Revoker interface {
+	Revoke(ctx context.Context, t Token) error
+}
+
 type Registry struct {
 	order []string
 	m     map[string]Provider

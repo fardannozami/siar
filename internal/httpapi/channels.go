@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -128,10 +129,28 @@ func (s *Server) replyAccess(c store.Channel) string {
 }
 
 func (s *Server) deleteChannel(w http.ResponseWriter, r *http.Request, u store.User) error {
-	if err := s.Store.Disconnect(r.Context(), u.ID, r.PathValue("id")); err != nil {
+	c, err := s.Store.GetChannel(r.Context(), u.ID, r.PathValue("id"))
+	if err != nil {
 		return err
 	}
-	return reply(w, http.StatusOK, map[string]bool{"ok": true})
+	// Token diambil sebelum dihapus. Gagal mencabut izin tidak boleh menahan pemutusan.
+	p, _ := s.Providers.Get(c.Provider)
+	rv, revocable := p.(provider.Revoker)
+	var token provider.Token
+	var revokeErr error
+	if revocable {
+		token, revokeErr = s.Store.FreshToken(r.Context(), c.ID, p, false)
+	}
+	if err := s.Store.Disconnect(r.Context(), u.ID, c.ID); err != nil {
+		return err
+	}
+	if revocable && revokeErr == nil {
+		revokeErr = rv.Revoke(context.WithoutCancel(r.Context()), token)
+	}
+	if revokeErr != nil {
+		slog.Warn("izin di platform gagal dicabut", "provider", c.Provider, "channel", c.ID, "err", revokeErr)
+	}
+	return reply(w, http.StatusOK, map[string]bool{"ok": true, "revoke_failed": revokeErr != nil})
 }
 
 // creatorInfo mengambil opsi privasi terbaru, yang wajib ditampilkan menurut aturan TikTok.

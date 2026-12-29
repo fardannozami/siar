@@ -47,7 +47,7 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
 {{template "hapus" .}}
 {{else}}
 <h1>Kebijakan privasi</h1>
-<p class="muted">Berlaku untuk Siar di {{.Host}}. Diperbarui 25 Desember 2026.</p>
+<p class="muted">Berlaku untuk Siar di {{.Host}}. Diperbarui 29 Desember 2026.</p>
 <p>Siar adalah aplikasi untuk menjadwalkan post media sosial, melihat metriknya, dan membalas komentar. Halaman ini menjelaskan data apa yang disimpan, untuk apa, dan cara menghapusnya. Pertanyaan bisa dikirim ke <a href="mailto:{{.Email}}">{{.Email}}</a>.</p>
 
 <h2>Data yang disimpan</h2>
@@ -97,7 +97,7 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
 {{template "delete" .}}
 {{else}}
 <h1>Privacy policy</h1>
-<p class="muted">Applies to Siar at {{.Host}}. Updated 25 December 2026.</p>
+<p class="muted">Applies to Siar at {{.Host}}. Updated 29 December 2026.</p>
 <p>Siar is an app for scheduling social media posts, viewing their metrics and replying to comments. This page explains what data is stored, why, and how to delete it. Send questions to <a href="mailto:{{.Email}}">{{.Email}}</a>.</p>
 
 <h2>Data we store</h2>
@@ -143,7 +143,7 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
 <p><strong>Tidak bisa masuk?</strong> Kirim email ke <a href="mailto:{{.Email}}?subject=Hapus%20data%20Siar">{{.Email}}</a> dengan subjek "Hapus data Siar", dari alamat email akun Siar Anda. Akun dan semua datanya akan dihapus, lalu Anda diberi tahu lewat email.</p>
 <p><strong>Hapus sebagian data di Siar:</strong></p>
 <ul>
-  <li>Putuskan akun media sosial di halaman Kanal. Token aksesnya langsung dihapus. Riwayat post tetap ada sampai Anda menghapusnya atau memintanya dihapus.</li>
+  <li>Putuskan akun media sosial di halaman Kanal. Token aksesnya langsung dihapus, dan untuk TikTok izin Siar di sana ikut dicabut. Riwayat post tetap ada sampai Anda menghapusnya atau memintanya dihapus.</li>
   <li>Hapus post, media, aturan balasan, kunci API, dan token asisten di halamannya masing-masing.</li>
 </ul>
 <p><strong>Cabut izin dari platform.</strong> Di Instagram atau Threads, buka pengaturan aplikasi dan situs web, lalu hapus Siar. Siar lalu memutus akun itu dan menghapus tokennya. Bila Anda juga meminta penghapusan data di sana, Siar menghapus akun terhubung itu beserta aturan, riwayat balasan, dan post yang hanya ditujukan ke sana.</p>
@@ -155,7 +155,7 @@ section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid v
 <p><strong>Cannot sign in?</strong> Email <a href="mailto:{{.Email}}?subject=Delete%20Siar%20data">{{.Email}}</a> with the subject "Delete Siar data", from your Siar account's email address. The account and all its data will be deleted, and you will be notified by email.</p>
 <p><strong>Delete some of your data in Siar:</strong></p>
 <ul>
-  <li>Disconnect a social account on the Kanal (Channels) page. Its access tokens are deleted immediately. Post history remains until you delete it or ask for its deletion.</li>
+  <li>Disconnect a social account on the Kanal (Channels) page. Its access tokens are deleted immediately, and for TikTok, Siar's access there is revoked too. Post history remains until you delete it or ask for its deletion.</li>
   <li>Delete posts, media, reply rules, API keys and assistant tokens on their own pages.</li>
 </ul>
 <p><strong>Revoke access on the platform.</strong> In Instagram or Threads, open the apps and websites settings and remove Siar. Siar then disconnects that account and deletes its tokens. If you also request data deletion there, Siar deletes that connected account with its rules, reply history and posts made only for it.</p>

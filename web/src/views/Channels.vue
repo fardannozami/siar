@@ -29,7 +29,11 @@ onMounted(() => {
 
 async function disconnect(c: Channel) {
   if (!(await ask({ title: `Putuskan ${c.name}?`, text: 'Post terjadwal ke kanal ini tidak akan terbit.', action: 'Putuskan', danger: true }))) return
-  try { await api('DELETE', `/channels/${c.id}`); await load() } catch (e) { error.value = message(e) }
+  try {
+    const res = await api<{ revoke_failed: boolean }>('DELETE', `/channels/${c.id}`)
+    error.value = res.revoke_failed ? `${c.name} sudah diputus, tetapi izin Siar di platformnya gagal dicabut. Cabut lewat pengaturan akun di platform itu.` : ''
+    await load()
+  } catch (e) { error.value = message(e) }
 }
 const ready = computed(() => providers.value.filter((p) => p.configured))
 const linked = (p: Provider) => channels.value.some((c) => c.provider === p.id)
