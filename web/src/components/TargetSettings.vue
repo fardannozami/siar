@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { api, message, type Channel, type CreatorInfo, type Settings } from '../api'
 
-const props = defineProps<{ channel: Channel; hasVideo: boolean }>()
+// seconds: durasi video terpanjang; 0 bila tidak diketahui.
+const props = defineProps<{ channel: Channel; hasVideo: boolean; seconds: number }>()
+// Alasan post belum boleh terbit; kosong bila sudah boleh.
+const emit = defineEmits<{ blocked: [reason: string] }>()
 const s = defineModel<Settings>({ required: true })
 
 const info = ref<CreatorInfo | null>(null)
@@ -15,6 +18,18 @@ onMounted(async () => {
   try { info.value = await api<CreatorInfo>('GET', `/channels/${props.channel.id}/creator-info`) }
   catch (e) { infoError.value = message(e) }
 })
+// Kalimat berbahasa Inggris di bagian TikTok mengikuti Content Sharing Guidelines kata demi kata.
+const tooLong = computed(() => { const max = info.value?.max_video_post_duration_sec ?? 0; return max > 0 && props.seconds > max ? `Akun TikTok ini hanya boleh mengunggah video sampai ${max} detik.` : '' })
+const undisclosed = computed(() => s.value.commercial && !s.value.your_brand && !s.value.branded_content ? 'You need to indicate if your content promotes yourself, a third party, or both.' : '')
+const noPrivate = 'Branded content visibility cannot be set to private.'
+const label = computed(() => s.value.branded_content ? 'Paid partnership' : s.value.your_brand ? 'Promotional content' : '')
+const blocked = computed(() => {
+  if (props.channel.provider !== 'tiktok') return ''
+  if (infoError.value) return 'TikTok belum bisa menerima post dari akun ini. Coba lagi nanti.'
+  if (!info.value) return 'Memuat opsi akun TikTok…'
+  return tooLong.value || undisclosed.value || (s.value.branded_content && s.value.privacy === 'SELF_ONLY' ? noPrivate : '')
+})
+watch(blocked, (b) => emit('blocked', b), { immediate: true })
 const setTags = (e: Event) => { s.value.tags = (e.target as HTMLInputElement).value.split(',').map((t) => t.trim()).filter(Boolean) }
 </script>
 
@@ -60,9 +75,11 @@ const setTags = (e: Event) => { s.value.tags = (e.target as HTMLInputElement).va
         <label class="field">Siapa yang bisa melihat
           <select v-model="s.privacy" class="input">
             <option :value="undefined" disabled>Pilih</option>
-            <option v-for="o in info.privacy_level_options" :key="o" :value="o" :disabled="o === 'SELF_ONLY' && s.branded_content">{{ privacy[o] ?? o }}</option>
+            <option v-for="o in info.privacy_level_options" :key="o" :value="o" :disabled="o === 'SELF_ONLY' && s.branded_content" :title="o === 'SELF_ONLY' && s.branded_content ? noPrivate : undefined">{{ privacy[o] ?? o }}</option>
           </select>
+          <span v-if="s.branded_content" class="muted small" lang="en">{{ noPrivate }}</span>
         </label>
+        <p v-if="tooLong" class="error small" role="alert">{{ tooLong }}</p>
         <div class="row">
           <label class="check"><input v-model="s.allow_comment" type="checkbox" :disabled="info.comment_disabled" />Izinkan komentar</label>
           <template v-if="hasVideo">
@@ -71,11 +88,12 @@ const setTags = (e: Event) => { s.value.tags = (e.target as HTMLInputElement).va
           </template>
           <label v-else class="check"><input v-model="s.auto_music" type="checkbox" />Tambahkan musik otomatis</label>
         </div>
-        <label class="check"><input v-model="s.commercial" type="checkbox" @change="!s.commercial && (s.your_brand = s.branded_content = false)" />Konten ini mempromosikan merek, produk, atau layanan</label>
+        <label class="check"><input v-model="s.commercial" type="checkbox" @change="!s.commercial && (s.your_brand = s.branded_content = false)" />Konten ini mempromosikan diri Anda, merek, produk, atau layanan</label>
         <div v-if="s.commercial" class="stack indent">
-          <label class="check"><input v-model="s.your_brand" type="checkbox" /><span>Merek Anda<br /><span class="muted small">Akan dilabeli "Promotional content"</span></span></label>
-          <label class="check"><input v-model="s.branded_content" type="checkbox" /><span>Konten bermerek<br /><span class="muted small">Akan dilabeli "Paid partnership"; tidak boleh privat</span></span></label>
-          <p v-if="!s.your_brand && !s.branded_content" class="error small">Pilih minimal satu.</p>
+          <label class="check"><input v-model="s.your_brand" type="checkbox" /><span>Merek Anda<br /><span class="muted small">Anda mempromosikan diri sendiri atau usaha Anda</span></span></label>
+          <label class="check" :title="s.privacy === 'SELF_ONLY' ? noPrivate : undefined"><input v-model="s.branded_content" type="checkbox" :disabled="s.privacy === 'SELF_ONLY' && !s.branded_content" /><span>Konten bermerek<br /><span class="muted small">Anda mempromosikan merek lain atau pihak ketiga<template v-if="s.privacy === 'SELF_ONLY'">. <span lang="en">{{ noPrivate }}</span></template></span></span></label>
+          <p v-if="undisclosed" class="error small" lang="en">{{ undisclosed }}</p>
+          <p v-else class="small" lang="en">Your {{ hasVideo ? 'video' : 'photo' }} will be labeled as '{{ label }}'</p>
         </div>
         <label class="check"><input v-model="s.ai_generated" type="checkbox" />Dibuat dengan AI</label>
         <label class="check"><input v-model="s.consent" type="checkbox" />

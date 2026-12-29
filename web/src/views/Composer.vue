@@ -32,6 +32,9 @@ const defaults: Record<ProviderID, Settings> = {
 const limits: Partial<Record<ProviderID, number>> = { instagram: 2200, threads: 500, youtube: 5000, tiktok: 2200, linkedin: 3000 }
 const selected = computed(() => channels.value.filter((c) => choices[c.id]?.on))
 const hasVideo = computed(() => media.value.some(isVideo))
+const seconds = computed(() => Math.max(0, ...media.value.filter(isVideo).map((m) => m.duration_ms / 1000)))
+const blocks = reactive<Record<string, string>>({})
+const blocked = computed(() => { const c = selected.value.find((c) => blocks[c.id]); return c && { name: c.name, reason: blocks[c.id]! } })
 // Batas huruf terketat di antara kanal yang memakai teks bersama.
 const tightest = computed(() => selected.value.filter((c) => !choices[c.id]!.custom && limits[c.provider]).sort((a, b) => limits[a.provider]! - limits[b.provider]!)[0])
 // Platform ini punya isian wajib, jadi pengaturannya langsung terbuka.
@@ -91,8 +94,6 @@ async function save(mode: 'draft' | 'schedule' | 'now') {
   const when = mode === 'now' ? new Date() : new Date(at.value)
   if (isNaN(when.getTime())) { error.value = 'Isi tanggal dan jam terbit.'; return }
   if (mode === 'schedule' && when.getTime() < Date.now()) { error.value = 'Waktu terbit sudah lewat. Pilih waktu lain atau terbitkan sekarang.'; return }
-  const undisclosed = selected.value.find((c) => { const s = choices[c.id]!.settings; return s.commercial && !s.your_brand && !s.branded_content })
-  if (mode !== 'draft' && undisclosed) { error.value = `${undisclosed.name}: pilih jenis promosi untuk TikTok.`; return }
   busy.value = mode
   try {
     const p = await api<Post>(id ? 'PUT' : 'POST', id ? `/posts/${id}` : '/posts', {
@@ -163,7 +164,7 @@ const whenLabel = computed(() => {
               <label class="toggle">Pakai teks khusus<input v-model="choices[c.id]!.custom" class="switch" type="checkbox" role="switch" @change="choices[c.id]!.content ||= content" /></label>
               <label v-if="choices[c.id]!.custom" class="field"><textarea v-model="choices[c.id]!.content" class="input" rows="4" :aria-label="`Teks khusus ${c.name}`" />
                 <span v-if="limits[c.provider]" class="small num" :class="length(c) > limits[c.provider]! ? 'error' : 'muted'">{{ length(c) }} / {{ limits[c.provider] }} huruf</span></label>
-              <TargetSettings v-model="choices[c.id]!.settings" :channel="c" :has-video="hasVideo" />
+              <TargetSettings v-model="choices[c.id]!.settings" :channel="c" :has-video="hasVideo" :seconds="seconds" @blocked="blocks[c.id] = $event" />
             </div>
           </details>
         </div>
@@ -175,8 +176,9 @@ const whenLabel = computed(() => {
       <div v-if="error" ref="notice" class="notice" role="alert">{{ error }}
         <ul v-if="issues.length"><li v-for="(i, n) in issues" :key="n"><strong v-if="i.channel">{{ i.channel }}: </strong>{{ i.message }}</li></ul>
       </div>
-      <div class="go"><button class="btn primary num" :disabled="!!busy || uploads.length > 0" @click="save('schedule')">{{ busy === 'schedule' ? 'Menjadwalkan…' : `Jadwalkan ${whenLabel}` }}</button></div>
-      <button class="btn" :disabled="!!busy || uploads.length > 0" @click="save('now')">{{ busy === 'now' ? 'Menerbitkan…' : 'Terbitkan sekarang' }}</button>
+      <p v-if="blocked" class="small muted" role="status">{{ blocked.name }}: {{ blocked.reason }}</p>
+      <div class="go" :title="blocked?.reason"><button class="btn primary num" :disabled="!!busy || uploads.length > 0 || !!blocked" @click="save('schedule')">{{ busy === 'schedule' ? 'Menjadwalkan…' : `Jadwalkan ${whenLabel}` }}</button></div>
+      <div class="now" :title="blocked?.reason"><button class="btn" :disabled="!!busy || uploads.length > 0 || !!blocked" @click="save('now')">{{ busy === 'now' ? 'Menerbitkan…' : 'Terbitkan sekarang' }}</button></div>
       <button class="btn" :disabled="!!busy || uploads.length > 0" @click="save('draft')">{{ busy === 'draft' ? 'Menyimpan…' : 'Simpan draf' }}</button>
     </aside>
   </div>
@@ -189,7 +191,7 @@ const whenLabel = computed(() => {
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 40px; align-items: start; }
 .side { position: sticky; top: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .side fieldset { margin-bottom: 8px; }
-.go .btn { width: 100%; }
+:is(.go, .now) .btn { width: 100%; }
 legend { padding: 0 0 8px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .tile { --under: var(--ink-2); display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px 12px; border-radius: var(--r); background: var(--ink-2); cursor: pointer; transition: background-color .15s var(--ease), scale .15s var(--ease); }

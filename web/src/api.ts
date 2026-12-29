@@ -40,7 +40,7 @@ export interface Post { id: string; content: string; scheduled_at: string; targe
 export interface Issue { channel_id?: string; channel?: string; message: string }
 export interface CreatorInfo {
   creator_nickname: string; privacy_level_options: string[]
-  comment_disabled: boolean; duet_disabled: boolean; stitch_disabled: boolean
+  comment_disabled: boolean; duet_disabled: boolean; stitch_disabled: boolean; max_video_post_duration_sec: number
 }
 
 export class ApiError extends Error {
