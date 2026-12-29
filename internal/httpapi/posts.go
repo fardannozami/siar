@@ -166,6 +166,9 @@ func (s *Server) check(ctx context.Context, u store.User, in store.PostInput) ([
 		if err != nil {
 			return nil, err
 		}
+		if m.Archived {
+			return []Issue{{Message: m.Filename + " sudah dihapus dari server setelah terbit; unggah lagi"}}, nil
+		}
 		items[i] = m
 	}
 	files := s.Library.ForProvider(items)

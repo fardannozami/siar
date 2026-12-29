@@ -50,6 +50,7 @@ async function remove() {
       </header>
       <p class="content">{{ post.content || 'Tanpa teks' }}</p>
       <div v-if="post.media.length" class="media"><MediaThumb v-for="m in post.media" :key="m.id" :media="m" controls /></div>
+      <p v-if="post.media.some((m) => m.archived)" class="muted small">Video dihapus dari server 7 hari setelah terbit. Yang tampil di sini gambar pratinjaunya.</p>
       <h2>Status per kanal</h2>
       <div v-if="!post.targets.length" class="empty"><strong>Belum ada kanal dipilih</strong><span>Ubah post untuk memilih kanal.</span></div>
       <div v-else class="card rows">

@@ -166,7 +166,7 @@ func (w *Worker) step(ctx context.Context, c store.Claim, job *provider.Job) (re
 	return p.Step(ctx, job)
 }
 
-// maintain memperbarui token kanal yang jarang dipakai agar tidak kedaluwarsa.
+// maintain membersihkan data lama dan memperbarui token kanal yang jarang dipakai agar tidak kedaluwarsa.
 func (w *Worker) maintain(ctx context.Context) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
@@ -181,6 +181,7 @@ func (w *Worker) maintain(ctx context.Context) {
 		for _, c := range list {
 			w.refreshIdle(ctx, c)
 		}
+		w.archiveVideos(ctx)
 		select {
 		case <-ctx.Done():
 			return

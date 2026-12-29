@@ -53,6 +53,8 @@ Akun yang sudah ada dihubungkan dari halaman Akun dengan kata sandi. Email yang 
 - `internal/store`: SQL dan migrasi, dijalankan otomatis saat start.
 - `internal/httpapi`: API JSON dan penyajian frontend.
 
+**Video lama.** Video dihapus dari server 7 hari setelah terbit di semua kanalnya, dan riwayatnya memakai satu gambar pratinjau. Post yang gagal, perlu dicek, atau masih draf menahan videonya. Butuh ffmpeg; tanpa itu videonya dibiarkan.
+
 **Mencegah post ganda.** Progres disimpan sebelum setiap langkah yang tidak bisa dibatalkan. Bila koneksi putus tepat saat menerbitkan dan platform tidak menyediakan cara memeriksanya, status menjadi "Perlu dicek" dan tidak diulang otomatis. Kegagalan sementara lain diulang sampai 8 kali.
 
 **Balas otomatis.** Aturan mencocokkan kata di komentar, lalu membalas komentarnya, mengirim DM, atau keduanya. Komentar diperiksa berkala tanpa webhook. Tiap komentar dicatat sebelum dibalas, jadi tidak ada balasan ganda walau server mati di tengah jalan. Izin tambahannya hanya diminta saat fitur ini diaktifkan.

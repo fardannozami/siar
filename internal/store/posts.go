@@ -121,7 +121,7 @@ func (s *Store) SavePost(ctx context.Context, userID, id string, in PostInput) (
 		}
 		for i, m := range in.MediaIDs {
 			tag, err := tx.Exec(ctx, `INSERT INTO post_media (post_id, media_id, position)
-				SELECT $1, id, $3 FROM media WHERE id = $2 AND user_id = $4`, id, m, i, userID)
+				SELECT $1, id, $3 FROM media WHERE id = $2 AND user_id = $4 AND archived_at IS NULL FOR SHARE`, id, m, i, userID)
 			if err := affected(tag, err, ErrNotFound); err != nil {
 				return err
 			}

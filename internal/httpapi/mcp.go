@@ -84,6 +84,7 @@ type (
 		Width           int     `json:"width"`
 		Height          int     `json:"height"`
 		DurationSeconds float64 `json:"duration_seconds,omitempty"`
+		Archived        bool    `json:"archived,omitempty" jsonschema:"true bila videonya sudah dihapus dari server dan tinggal gambar pratinjau; tidak bisa dipakai di post lain"`
 	}
 	targetView struct {
 		ID        string         `json:"id"`
@@ -374,7 +375,7 @@ func targets(in []targetIn) ([]store.TargetInput, error) {
 func mediaViews(ms []store.Media) []mediaView {
 	out := make([]mediaView, len(ms))
 	for i, m := range ms {
-		out[i] = mediaView{m.ID, m.Filename, m.MIME, m.Size, m.Width, m.Height, float64(m.DurationMS) / 1000}
+		out[i] = mediaView{m.ID, m.Filename, m.MIME, m.Size, m.Width, m.Height, float64(m.DurationMS) / 1000, m.Archived}
 	}
 	return out
 }

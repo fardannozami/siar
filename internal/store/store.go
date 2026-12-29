@@ -279,12 +279,13 @@ type Media struct {
 	Height     int       `json:"height"`
 	DurationMS int64     `json:"duration_ms"`
 	CreatedAt  time.Time `json:"created_at"`
+	Archived   bool      `json:"archived"` // videonya sudah dihapus; berkasnya tinggal gambar pratinjau
 }
 
-const mediaCols = `m.id, m.filename, m.path, m.mime, m.size, m.width, m.height, m.duration_ms, m.created_at`
+const mediaCols = `m.id, m.filename, m.path, m.mime, m.size, m.width, m.height, m.duration_ms, m.created_at, m.archived_at IS NOT NULL`
 
 func (m *Media) fields() []any {
-	return []any{&m.ID, &m.Filename, &m.Path, &m.MIME, &m.Size, &m.Width, &m.Height, &m.DurationMS, &m.CreatedAt}
+	return []any{&m.ID, &m.Filename, &m.Path, &m.MIME, &m.Size, &m.Width, &m.Height, &m.DurationMS, &m.CreatedAt, &m.Archived}
 }
 
 func scanMedia(r pgx.CollectableRow) (m Media, err error) {
@@ -300,7 +301,7 @@ func (s *Store) CreateMedia(ctx context.Context, userID string, m Media) (Media,
 }
 
 func (s *Store) ListMedia(ctx context.Context, userID string) ([]Media, error) {
-	rows, _ := s.db.Query(ctx, `SELECT `+mediaCols+` FROM media m WHERE user_id = $1 ORDER BY created_at DESC LIMIT 200`, userID)
+	rows, _ := s.db.Query(ctx, `SELECT `+mediaCols+` FROM media m WHERE user_id = $1 AND archived_at IS NULL ORDER BY created_at DESC LIMIT 200`, userID)
 	return pgx.CollectRows(rows, scanMedia)
 }
 

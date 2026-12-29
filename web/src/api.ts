@@ -30,7 +30,7 @@ export interface Persona {
 }
 export interface PlatformPost { id: string; caption: string; thumbnail: string; url: string; comments: number; created_at: string }
 export interface Media {
-  id: string; filename: string; mime: string; size: number; width: number; height: number; duration_ms: number
+  id: string; filename: string; mime: string; size: number; width: number; height: number; duration_ms: number; archived: boolean
 }
 export interface Target {
   id: string; channel_id: string; provider: ProviderID; channel_name: string; content: string | null
@@ -123,7 +123,8 @@ export function upload(file: File, onProgress: (pct: number) => void): Promise<M
 
 export const message = (e: unknown) => (e instanceof Error ? e.message : 'Terjadi kesalahan')
 export const isVideo = (m: Media) => m.mime.startsWith('video/')
-export const mediaURL = (m: Media) => `/api/media/${m.id}/file`
+// Alamat pratinjau dibedakan supaya browser tidak memakai cache videonya.
+export const mediaURL = (m: Media) => `/api/media/${m.id}/file${m.archived ? '?pratinjau' : ''}`
 
 export const statusLabel: Record<Status, string> = {
   draft: 'Draf', scheduled: 'Terjadwal', publishing: 'Sedang diproses…',
