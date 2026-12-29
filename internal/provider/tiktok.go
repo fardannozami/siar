@@ -55,6 +55,7 @@ func (p *TikTok) AuthURL(state string) string { return p.authURL(state) }
 func (p *TikTok) authURL(state string, extra ...string) string {
 	return p.AuthBase + "/v2/auth/authorize/?" + url.Values{
 		"client_key": {p.ClientKey}, "redirect_uri": {p.Redirect}, "response_type": {"code"},
+		"disable_auto_auth": {"1"}, // tanpa ini halaman izin dilewati bila pengguna pernah menyetujui
 		"scope": {strings.Join(append([]string{"user.info.basic", "video.publish"}, extra...), ",")}, "state": {state},
 	}.Encode()
 }

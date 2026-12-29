@@ -65,6 +65,9 @@ func TestTikTokMetrics(t *testing.T) {
 	if !p.CanMeasure("user.info.basic,video.list,user.info.stats") || p.CanMeasure("user.info.basic,video.publish") {
 		t.Fatal("pemeriksaan izin salah")
 	}
+	if !strings.Contains(p.AuthURL("x"), "disable_auto_auth=1") {
+		t.Fatal("halaman izin harus selalu tampil", p.AuthURL("x"))
+	}
 	if strings.Contains(p.AuthURL("x"), "video.list") || !strings.Contains(p.MetricsAuthURL("x", true), "video.publish%2Cvideo.list%2Cuser.info.stats") {
 		t.Fatal(p.MetricsAuthURL("x", true))
 	}
