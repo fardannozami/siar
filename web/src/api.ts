@@ -13,12 +13,16 @@ export interface Channel {
 }
 export interface AutoReply {
   id: string; channel_id: string; match: 'word' | 'exact' | 'any'; keywords: string[]; media_id: string; media_label: string
-  comment_replies: string[]; dm_text: string; ai: boolean; enabled: boolean
+  comment_replies: string[]; dm_text: string; ai: boolean; auto_send: boolean; enabled: boolean
 }
 export interface ReplyLog {
   id: string; channel_id: string; author: string; comment: string; reply_text: string; ai: boolean
-  status: 'sending' | 'retry' | 'sent' | 'failed' | 'uncertain' | 'skipped'
+  status: 'sending' | 'retry' | 'sent' | 'failed' | 'uncertain' | 'skipped' | 'dismissed' | 'expired'
   replied: boolean; dm_sent: boolean; error: string; created_at: string
+}
+export interface ReplyDraft {
+  id: string; channel_id: string; caption: string; author: string; comment: string; reply_text: string; dm_text: string
+  replied: boolean; dm_sent: boolean; note: string; created_at: string
 }
 export interface Persona {
   custom: boolean; persona: string; facts: string; pasted: string[]; learned: string; examples: { comment: string; reply: string }[]
@@ -44,6 +48,13 @@ export class ApiError extends Error {
 }
 
 export const session = reactive<{ user: User | null; loaded: boolean }>({ user: null, loaded: false })
+
+// Jumlah draf balasan yang menunggu persetujuan, untuk ditampilkan di menu.
+export const pending = reactive({ count: 0 })
+export async function countPending() {
+  if (!session.user) { pending.count = 0; return }
+  try { pending.count = (await api<{ count: number }>('GET', '/auto-replies/drafts/count')).count } catch { /* dicoba lagi pada putaran berikutnya */ }
+}
 
 function toError(status: number, text: string): ApiError {
   try {

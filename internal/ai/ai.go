@@ -89,6 +89,7 @@ func (e *Error) Error() string { return e.Msg }
 // Comment adalah komentar yang akan dibalas beserta konteksnya.
 type Comment struct {
 	Author, Text, Caption string
+	Previous              string // draf sebelumnya yang ingin diganti pengguna
 }
 
 // Draft adalah keputusan AI: Text kosong berarti komentar dilewati karena Reason.
@@ -138,8 +139,11 @@ func (c *Client) Reply(ctx context.Context, p store.Persona, cm Comment) (Draft,
 	if facts == "" {
 		facts = "(tidak ada)"
 	}
-	raw, refused, err := c.ask(ctx, fmt.Sprintf(replyRules, p.Voice(), facts, examples),
-		"Balas komentar ini:\n"+encode(map[string]string{"caption_post": cut(cm.Caption, 2200), "penulis": cm.Author, "komentar": cut(cm.Text, 2200)}), replySchema)
+	user := "Balas komentar ini:\n" + encode(map[string]string{"caption_post": cut(cm.Caption, 2200), "penulis": cm.Author, "komentar": cut(cm.Text, 2200)})
+	if cm.Previous != "" {
+		user += "\n\nTulis versi lain dengan kalimat yang berbeda dari draf ini:\n" + encode(map[string]string{"draf": cut(cm.Previous, 2200)})
+	}
+	raw, refused, err := c.ask(ctx, fmt.Sprintf(replyRules, p.Voice(), facts, examples), user, replySchema)
 	if err != nil {
 		return Draft{}, err
 	}

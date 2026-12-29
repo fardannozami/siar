@@ -18,7 +18,7 @@ const loading = ref(true)
 const loadError = ref('')
 const error = ref('')
 const busy = ref(false)
-const form = reactive({ channel_id: '', match: 'word' as string, keywords: '', scope: 'all', media_id: '', media_label: '', reply: true, how: 'text' as string, replies: [''], dm: true, dm_text: '', enabled: true })
+const form = reactive({ channel_id: '', match: 'word' as string, keywords: '', scope: 'all', media_id: '', media_label: '', reply: true, how: 'text' as string, review: true, replies: [''], dm: true, dm_text: '', enabled: true })
 
 const channel = computed(() => channels.value.find((c) => c.id === form.channel_id))
 const modes = [{ id: 'word', label: 'Memuat kata' }, { id: 'exact', label: 'Persis sama' }, { id: 'any', label: 'Semua' }]
@@ -37,7 +37,7 @@ async function load() {
     if (id && !r) throw new Error('Aturan tidak ditemukan')
     if (r) Object.assign(form, {
       channel_id: r.channel_id, match: r.match, keywords: r.keywords.join(', '), scope: r.media_id ? 'one' : 'all', media_id: r.media_id, media_label: r.media_label,
-      reply: r.ai || r.comment_replies.length > 0, how: r.ai ? 'ai' : 'text', replies: r.comment_replies.length ? r.comment_replies : [''], dm: !!r.dm_text, dm_text: r.dm_text, enabled: r.enabled,
+      reply: r.ai || r.comment_replies.length > 0, how: r.ai ? 'ai' : 'text', review: !r.auto_send, replies: r.comment_replies.length ? r.comment_replies : [''], dm: !!r.dm_text, dm_text: r.dm_text, enabled: r.enabled,
     })
     else form.channel_id = channels.value[0]?.id ?? ''
   } catch (e) { loadError.value = message(e) } finally { loading.value = false }
@@ -61,7 +61,7 @@ async function save() {
     await api(id ? 'PUT' : 'POST', `/auto-replies${id ? `/${id}` : ''}`, {
       channel_id: form.channel_id, match: form.match, keywords: form.keywords.split(','), enabled: form.enabled,
       media_id: form.scope === 'one' ? form.media_id : '', media_label: form.media_label,
-      ai: form.reply && form.how === 'ai', comment_replies: form.reply && form.how === 'text' ? form.replies : [], dm_text: form.dm && channel.value?.dm ? form.dm_text : '',
+      ai: form.reply && form.how === 'ai', auto_send: form.reply && form.how === 'ai' && !form.review, comment_replies: form.reply && form.how === 'text' ? form.replies : [], dm_text: form.dm && channel.value?.dm ? form.dm_text : '',
     })
     router.push('/replies')
   } catch (e) { error.value = message(e) } finally { busy.value = false }
@@ -104,7 +104,10 @@ async function remove() {
         <label class="toggle"><span>Balas komentarnya</span><input v-model="form.reply" type="checkbox" class="switch" role="switch" /></label>
         <div v-if="form.reply" class="inner stack">
           <Segmented v-model="form.how" :options="[{ id: 'text', label: 'Tulis sendiri' }, { id: 'ai', label: 'Ditulis AI' }]" label="Penulis balasan" />
-          <p v-if="form.how === 'ai'" class="muted small">AI membalas tiap komentar dengan gaya bicara Anda dan langsung tayang. Spam, hinaan, dan pertanyaan yang tidak bisa dijawabnya dilewati. <RouterLink :to="`/replies/persona?channel=${form.channel_id}`">Atur layanan dan gaya bicaranya</RouterLink></p>
+          <template v-if="form.how === 'ai'">
+            <label class="toggle review"><span>Periksa dulu sebelum dikirim</span><input v-model="form.review" type="checkbox" class="switch" role="switch" /></label>
+            <p class="muted small">{{ form.review ? `AI menulis draf dengan gaya bicara Anda. Balasan${channel?.dm && form.dm ? ' dan DM' : ''} baru terkirim setelah Anda setujui di halaman Balas otomatis.` : 'AI membalas tiap komentar dengan gaya bicara Anda dan langsung tayang tanpa diperiksa.' }} Spam, hinaan, dan pertanyaan yang tidak bisa dijawabnya dilewati. <RouterLink :to="`/replies/persona?channel=${form.channel_id}`">Atur layanan dan gaya bicaranya</RouterLink></p>
+          </template>
           <template v-else>
           <div v-for="(_, i) in form.replies" :key="i" class="variant">
             <textarea v-model="form.replies[i]" class="input" :aria-label="`Balasan ${i + 1}`" :placeholder="channel?.dm ? 'Sudah aku kirim lewat DM ya {username}' : 'Makasih {username}, ini tautannya: https://…'" :maxlength="channel?.reply_max" />
@@ -138,6 +141,7 @@ async function remove() {
 .post[aria-checked='true'] { background: var(--ink-4); box-shadow: 0 0 0 1.5px var(--ink-12); }
 .cap { overflow: hidden; font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 .toggle { padding: 8px 16px; }
+.review { padding: 0; }
 .inner { padding: 4px 16px 16px; gap: 12px; justify-items: start; }
 .inner > :not(.track) { width: 100%; }
 .variant { display: flex; align-items: flex-start; gap: 8px; }

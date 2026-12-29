@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api, session } from './api'
+import { api, countPending, pending, session } from './api'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import Icon from './components/Icon.vue'
 import ThemeButton from './components/ThemeButton.vue'
@@ -12,6 +12,10 @@ const panel = ref<HTMLElement>()
 const menu = ref<HTMLElement>()
 watch(() => session.user, (u) => { if (!u && session.loaded) router.push('/login') })
 watch(() => route.path, () => { panel.value?.scrollTo(0, 0); window.scrollTo(0, 0) }, { flush: 'post' })
+
+watch(() => session.user?.id, countPending, { immediate: true })
+const timer = window.setInterval(() => { if (!document.hidden) countPending() }, 60000)
+onUnmounted(() => clearInterval(timer))
 
 const writing = computed(() => route.path === '/compose' || route.path.endsWith('/edit'))
 const inner = computed(() => writing.value || /^\/(posts|replies)\/./.test(route.path))
@@ -30,11 +34,11 @@ async function logout() {
       <button v-if="inner" class="back" @click="back"><Icon name="prev" :size="20" />Kembali</button>
       <RouterLink v-else to="/" class="brand"><img src="/icon.svg" alt="" width="24" height="24" />Siar</RouterLink>
       <ThemeButton class="tema" />
-      <button class="avatar" popovertarget="akun" aria-label="Akun">{{ initial }}</button>
+      <button class="avatar" popovertarget="akun" :aria-label="pending.count ? `Akun, ${pending.count} draf balasan menunggu persetujuan` : 'Akun'">{{ initial }}<span v-if="pending.count" class="dot" /></button>
     </header>
     <div id="akun" ref="menu" popover class="overlay">
       <p>{{ session.user.name }}<br /><span class="muted">{{ session.user.email }}</span></p>
-      <RouterLink to="/replies" class="btn" @click="menu?.hidePopover()"><Icon name="reply" />Balas otomatis</RouterLink>
+      <RouterLink to="/replies" class="btn" @click="menu?.hidePopover()"><Icon name="reply" />Balas otomatis<span v-if="pending.count" class="count num" :aria-label="`${pending.count} draf menunggu persetujuan`">{{ pending.count }}</span></RouterLink>
       <RouterLink to="/assistant" class="btn" @click="menu?.hidePopover()"><Icon name="assistant" />Asisten AI</RouterLink>
       <RouterLink to="/account" class="btn" @click="menu?.hidePopover()"><Icon name="user" />Akun</RouterLink>
       <button class="btn" @click="logout">Keluar</button>
@@ -46,7 +50,7 @@ async function logout() {
       <RouterLink to="/" class="item"><Icon name="calendar" />Jadwal</RouterLink>
       <RouterLink to="/queue" class="item"><Icon name="queue" />Antrean</RouterLink>
       <RouterLink to="/channels" class="item"><Icon name="channels" />Kanal</RouterLink>
-      <RouterLink to="/replies" class="item wide"><Icon name="reply" />Balas otomatis</RouterLink>
+      <RouterLink to="/replies" class="item wide"><Icon name="reply" />Balas otomatis<span v-if="pending.count" class="count num" :aria-label="`${pending.count} draf menunggu persetujuan`">{{ pending.count }}</span></RouterLink>
       <RouterLink to="/assistant" class="item wide"><Icon name="assistant" />Asisten AI</RouterLink>
       <RouterLink to="/account" class="item wide"><Icon name="user" />Akun</RouterLink>
       <div class="me wide"><span>{{ session.user.name }}</span><button class="btn pill" @click="logout">Keluar</button></div>
@@ -60,6 +64,9 @@ async function logout() {
 <style scoped>
 .brand { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; line-height: 24px; text-decoration: none; }
 .brand img { border-radius: 6px; }
+.count { min-width: 18px; padding: 0 5px; border-radius: 99px; background: var(--red-3); color: var(--red-11); font-size: 11px; line-height: 18px; text-align: center; }
+.item .count { margin-left: auto; }
+.dot { position: absolute; top: -1px; right: -1px; width: 10px; height: 10px; border-radius: 99px; background: var(--red-9); box-shadow: 0 0 0 2px var(--surface); }
 
 @media (min-width: 768px) {
   .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); height: 100dvh; }

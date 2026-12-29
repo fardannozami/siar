@@ -97,6 +97,11 @@ func (s *Server) Handler() http.Handler {
 
 	auth("GET /api/auto-replies", s.listReplies)
 	auth("GET /api/auto-replies/log", s.replyLog)
+	auth("GET /api/auto-replies/drafts", s.listDrafts)
+	auth("GET /api/auto-replies/drafts/count", s.countDrafts)
+	auth("POST /api/auto-replies/drafts/{id}/send", s.sendDraft)
+	auth("POST /api/auto-replies/drafts/{id}/rewrite", s.rewriteDraft)
+	auth("DELETE /api/auto-replies/drafts/{id}", s.dismissDraft)
 	auth("POST /api/auto-replies", s.saveReply)
 	auth("PUT /api/auto-replies/{id}", s.saveReply)
 	auth("DELETE /api/auto-replies/{id}", s.deleteReply)

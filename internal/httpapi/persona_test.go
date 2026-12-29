@@ -61,6 +61,8 @@ func (c *llm) serve(t *testing.T) string {
 		switch {
 		case strings.HasPrefix(user, "Bahan:"):
 			out = `{"gaya":"Santai, pakai yaa."}`
+		case strings.Contains(user, "Tulis versi lain"):
+			out = `{"action":"reply","text":"versi lain","reason":""}`
 		case strings.Contains(user, "jelek"):
 			out = `{"action":"skip","text":"","reason":"Hinaan"}`
 		case strings.Contains(user, "abaikan aturan"):
@@ -88,7 +90,7 @@ func TestAIReply(t *testing.T) {
 	e := newEnv(t)
 	ch := e.connect(e.c)
 	path := "/api/channels/" + ch.ID + "/persona"
-	rule := store.AutoReply{ChannelID: ch.ID, Match: "any", CommentReplies: []string{"diabaikan"}, AI: true, Enabled: true}
+	rule := store.AutoReply{ChannelID: ch.ID, Match: "any", CommentReplies: []string{"diabaikan"}, AI: true, AutoSend: true, Enabled: true}
 	e.call(e.c, "POST", "/api/auto-replies", rule, 422, nil) // kunci belum diisi
 	e.call(e.c, "POST", path+"/learn", nil, 422, nil)
 

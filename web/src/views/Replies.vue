@@ -3,20 +3,28 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import Failed from '../components/Failed.vue'
 import Icon from '../components/Icon.vue'
 import PlatformBadge from '../components/PlatformBadge.vue'
+import ReplyDraftCard from '../components/ReplyDraftCard.vue'
+import Segmented from '../components/Segmented.vue'
 import Skeleton from '../components/Skeleton.vue'
-import { api, message, shortDay, time, type AutoReply, type Channel, type ReplyLog } from '../api'
+import { api, message, pending, shortDay, time, type AutoReply, type Channel, type ReplyDraft, type ReplyLog } from '../api'
 
 const rules = ref<AutoReply[]>([])
 const log = ref<ReplyLog[]>([])
 const channels = ref<Channel[]>([])
+const drafts = ref<ReplyDraft[]>([])
+const tab = ref('rules')
 const loading = ref(true)
 const loadError = ref('')
 const error = ref('')
 let timer = 0
+let first = true
 
 async function load() {
   try {
-    ;[rules.value, log.value, channels.value] = await Promise.all([api<AutoReply[]>('GET', '/auto-replies'), api<ReplyLog[]>('GET', '/auto-replies/log'), api<Channel[]>('GET', '/channels')])
+    ;[rules.value, log.value, channels.value, drafts.value] = await Promise.all([api<AutoReply[]>('GET', '/auto-replies'), api<ReplyLog[]>('GET', '/auto-replies/log'), api<Channel[]>('GET', '/channels'), api<ReplyDraft[]>('GET', '/auto-replies/drafts')])
+    pending.count = drafts.value.length
+    if (first && drafts.value.length) tab.value = 'drafts'
+    first = false
     loadError.value = ''
   } catch (e) { loadError.value = message(e) } finally { loading.value = false }
 }
@@ -36,11 +44,13 @@ async function toggle(r: AutoReply) {
   await load()
 }
 const title = (r: AutoReply) => r.match === 'any' ? 'Semua komentar' : r.keywords.join(', ')
-const actions = (r: AutoReply) => [r.ai ? 'Balas dengan AI' : r.comment_replies.length && 'Balas komentar', r.dm_text && 'Kirim DM'].filter(Boolean).join(' dan ').replace('dan Kirim', 'dan kirim')
+const actions = (r: AutoReply) => r.ai && !r.auto_send ? `AI menulis draf balasan${r.dm_text ? ' dan DM' : ''}, Anda menyetujui` : [r.ai ? 'Balas dengan AI' : r.comment_replies.length && 'Balas komentar', r.dm_text && 'Kirim DM'].filter(Boolean).join(' dan ').replace('dan Kirim', 'dan kirim')
 const who = (l: ReplyLog) => l.author.startsWith('urn:') ? 'Pengguna LinkedIn' : l.author || 'Tanpa nama'
 function result(l: ReplyLog): string {
   if (l.status === 'sending') return 'Sedang dikirim…'
   if (l.status === 'skipped') return 'Dilewati AI'
+  if (l.status === 'dismissed') return [l.replied && 'Komentar dibalas', 'Draf diabaikan'].filter(Boolean).join(', ')
+  if (l.status === 'expired') return 'Draf kedaluwarsa'
   if (l.status === 'retry') return 'Akan dicoba lagi'
   const done = [l.replied && (l.ai ? 'Dibalas AI' : 'Komentar dibalas'), l.dm_sent && 'DM terkirim'].filter(Boolean).join(', ')
   if (l.status === 'sent') return done
@@ -63,6 +73,13 @@ function result(l: ReplyLog): string {
         <a v-for="c in locked" :key="c.id" class="btn" :class="{ primary: !ready.length }" :href="`/api/oauth/${c.provider}/start?replies=1${c.metrics === 'ready' ? '&metrics=1' : ''}`" @click="remember"><PlatformBadge :id="c.provider" />Izinkan @{{ c.username || c.name }}</a>
       </section>
 
+      <Segmented v-if="rules.length || drafts.length" v-model="tab" class="tabs" :options="[{ id: 'drafts', label: 'Perlu disetujui', count: drafts.length }, { id: 'rules', label: 'Aturan dan riwayat' }]" label="Tampilan" />
+      <template v-if="tab === 'drafts'">
+        <div v-if="drafts.length" class="stack drafts"><ReplyDraftCard v-for="d in drafts" :key="d.id" :draft="d" :channel="channel(d.channel_id)" @done="load" /></div>
+        <div v-else class="empty"><Icon name="check" :size="24" /><strong>Tidak ada yang menunggu</strong><span>Draf balasan AI untuk komentar baru akan muncul di sini.</span></div>
+        <p v-if="drafts.length" class="muted small foot">Draf yang tidak ditangani dalam 7 hari ditutup tanpa dikirim.</p>
+      </template>
+      <template v-else>
       <section v-if="rules.length">
         <div class="card rows">
           <div v-for="r in rules" :key="r.id" class="rule" :class="{ off: !r.enabled }">
@@ -91,6 +108,7 @@ function result(l: ReplyLog): string {
         </div>
       </section>
       <p v-if="ready.length" class="muted small foot">Komentar diperiksa sekitar sekali semenit di Instagram dan tiap 5 menit sampai 1 jam di platform lain. Tiap orang dibalas sekali per post untuk satu aturan.</p>
+      </template>
     </template>
   </div>
 </template>
@@ -98,6 +116,9 @@ function result(l: ReplyLog): string {
 <style scoped>
 .col { max-width: 800px; margin: 0 auto; }
 .notice { margin-bottom: 20px; }
+.tabs { margin-bottom: 20px; }
+section + .tabs { margin-top: 32px; }
+.drafts { gap: 12px; }
 section + section, .persona + section, .empty + section, section + .empty { margin-top: 32px; }
 section > h2 { margin-bottom: 12px; }
 .go { margin-top: 12px; }

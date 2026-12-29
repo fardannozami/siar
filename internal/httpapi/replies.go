@@ -88,6 +88,8 @@ func (s *Server) saveRule(ctx context.Context, u store.User, in store.AutoReply)
 	in.DMText = strings.TrimSpace(in.DMText)
 	if in.AI { // teksnya ditulis per komentar
 		in.CommentReplies = []string{}
+	} else {
+		in.AutoSend = false // supaya beralih ke AI selalu mulai dengan persetujuan
 	}
 	if in.Match == "any" {
 		in.Keywords = []string{}

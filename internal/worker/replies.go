@@ -122,7 +122,17 @@ func (w *Worker) checkComments(ctx context.Context, c store.ReplyChannel, st rep
 		return err
 	}
 	send := func(j store.ReplyJob) {
-		if w.compose(ctx, c, writer, r, token, recent, &j) {
+		for _, m := range recent {
+			if m.ID == j.MediaID {
+				j.Caption = m.Caption
+			}
+		}
+		if !w.compose(ctx, c, writer, r, token, &j) {
+			return
+		}
+		if j.AI && !j.AutoSend { // termasuk percobaan ulang dari aturan yang baru diubah ke mode persetujuan
+			w.hold(ctx, j)
+		} else {
 			SendReply(ctx, w.Store, r, token, c.AccountID, j, true)
 		}
 	}
@@ -215,30 +225,47 @@ func (w *Worker) checkComments(ctx context.Context, c store.ReplyChannel, st rep
 	return failed
 }
 
+// hold menyimpan balasan sebagai draf untuk disetujui pengguna di dashboard.
+func (w *Worker) hold(ctx context.Context, j store.ReplyJob) {
+	ctx, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer stop()
+	if err := w.Store.HoldReply(ctx, j); err != nil {
+		slog.Error("gagal menyimpan draf balasan", "comment", j.CommentID, "err", err)
+	}
+}
+
+// Compose menulis balasan untuk satu komentar. text kosong berarti dilewati karena reason.
+func Compose(ctx context.Context, writer *ai.Client, r provider.Replier, p store.Persona, cm ai.Comment) (text, reason string, err error) {
+	author := cm.Author
+	if strings.Contains(author, ":") { // URN, bukan nama
+		cm.Author = ""
+	}
+	d, err := writer.Reply(ctx, p, cm)
+	if err != nil || d.Text == "" {
+		return "", d.Reason, err
+	}
+	text = strings.ReplaceAll(d.Text, "{username}", mention(author))
+	if utf8.RuneCountInString(text) > r.ReplyLimits().Text {
+		return "", "Balasan AI terlalu panjang", nil
+	}
+	return text, "", nil
+}
+
 // compose meminta AI menulis balasan untuk j. Hasil false berarti tidak ada yang
 // perlu dikirim sekarang dan statusnya sudah dicatat.
-func (w *Worker) compose(ctx context.Context, c store.ReplyChannel, writer *ai.Client, r provider.Replier, t provider.Token, recent []provider.MediaItem, j *store.ReplyJob) bool {
+func (w *Worker) compose(ctx context.Context, c store.ReplyChannel, writer *ai.Client, r provider.Replier, t provider.Token, j *store.ReplyJob) bool {
 	if !j.AI || j.Replied || j.ReplyText != "" {
 		return true
 	}
-	var d ai.Draft
+	var text, reason string
 	err := errors.New("Layanan AI belum diatur")
 	if writer != nil {
 		var p store.Persona
 		if p, err = PersonaFor(ctx, w.Store, writer, r, t, c.ID, c.Username); err == nil {
-			cm := ai.Comment{Author: j.Author, Text: j.Comment}
-			if strings.Contains(cm.Author, ":") { // URN, bukan nama
-				cm.Author = ""
-			}
-			for _, m := range recent {
-				if m.ID == j.MediaID {
-					cm.Caption = m.Caption
-				}
-			}
-			d, err = writer.Reply(ctx, p, cm)
+			text, reason, err = Compose(ctx, writer, r, p, ai.Comment{Author: j.Author, Text: j.Comment, Caption: j.Caption})
 		}
 	}
-	status, msg := "skipped", d.Reason
+	status, msg := "skipped", reason
 	switch {
 	case err != nil:
 		j.Attempts++
@@ -249,12 +276,11 @@ func (w *Worker) compose(ctx context.Context, c store.ReplyChannel, writer *ai.C
 		} else if e, ok := errors.AsType[*ai.Error](err); j.Attempts >= maxReplyAttempts && !(ok && e.Limited() && j.Attempts < maxQuotaAttempts) {
 			status = "failed"
 		}
-	case utf8.RuneCountInString(d.Text) > r.ReplyLimits().Text:
-		msg = "Balasan AI terlalu panjang"
-	case d.Text != "":
-		j.ReplyText = strings.ReplaceAll(d.Text, "{username}", mention(j.Author))
+	case text != "":
+		j.ReplyText = text
 		return true
-	case j.DMText != "":
+	case j.DMText != "" && !j.DMSent:
+		j.Note = "AI tidak menulis balasan: " + reason
 		return true // komentarnya dilewati, DM dari aturan tetap dikirim
 	}
 	sctx, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
