@@ -7,7 +7,8 @@ export function followUpdates(router: Router) {
   let stale = false
   async function check() {
     if (stale) return
-    const html = await fetch('/', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).catch(() => '')
+    // '/' bisa berupa beranda publik, yang tidak memuat aplikasi.
+    const html = await fetch('/login', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).catch(() => '')
     const latest = html.match(/\/assets\/index-[\w-]+\.js/)?.[0]
     stale = !!latest && !document.querySelector(`script[src="${latest}"]`)
   }

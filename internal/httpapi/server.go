@@ -133,6 +133,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /privacy", s.privacy("privacy"))
 	mux.HandleFunc("GET /terms", s.privacy("terms"))
 	mux.HandleFunc("GET /data-deletion", s.privacy("deletion"))
+	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("/", s.spa)
 
 	return s.securityHeaders(bodyDeadline(http.NewCrossOriginProtection().Handler(mux), bodyTimeout, uploadStall))

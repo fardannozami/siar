@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="{{.T "id" "en"}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="{{.T "Siar menjadwalkan dan menerbitkan post ke Instagram, Threads, YouTube, TikTok, dan LinkedIn milik Anda." "Siar schedules and publishes posts to your own Instagram, Threads, YouTube, TikTok and LinkedIn accounts."}}">
+<script src="/theme.js"></script>
+<link rel="icon" href="/icon.svg">
+<link rel="alternate" hreflang="id" href="{{.URL}}/?lang=id">
+<link rel="alternate" hreflang="en" href="{{.URL}}/?lang=en">
+<title>{{.T "Siar - tulis sekali, terbit di semua kanal" "Siar - write once, publish to every channel"}}</title>
+<style>
+{{with .Font}}@font-face { font-family: Inter; src: url("{{.}}") format("woff2"); font-weight: 100 900; font-display: swap; }{{end}}
+:root { color-scheme: light; --bg: #fff; --text: #21201c; --muted: #63635e; --line: #dad9d6; --green: #123c36; --mist: #f3f6f1; --dot: #ff6a3d; }
+:root[data-theme='dark'] { color-scheme: dark; --bg: #080807; --text: #eeeeec; --muted: #b5b3ad; --line: #3b3a37; }
+*, ::before, ::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 17px/28px Inter, system-ui, sans-serif; -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
+h1, h2, h3, p, ol, ul, dl, dd { margin: 0; padding: 0; }
+a { color: inherit; text-underline-offset: 4px; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 4px; }
+.wrap { width: min(1160px, 100% - 40px); margin-inline: auto; }
+
+.hero { position: relative; overflow: hidden; background: var(--green); color: var(--mist); }
+.bar { position: relative; z-index: 1; display: flex; align-items: center; gap: 24px; padding-top: calc(16px + env(safe-area-inset-top)); }
+.bar a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.bar a:hover { text-decoration: underline; }
+.brand { gap: 10px; margin-right: auto; font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+.brand:hover { text-decoration: none; }
+.pitch { position: relative; z-index: 1; padding: clamp(64px, 11vw, 136px) 0 clamp(80px, 12vw, 152px); }
+h1 { max-width: 7.4em; font-size: clamp(42px, 6.3vw, 80px); line-height: 1.02; font-weight: 600; letter-spacing: -.045em; text-wrap: balance; }
+.pitch p { max-width: min(29em, 46vw); margin: 28px 0 36px; font-size: 19px; line-height: 30px; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; }
+.btn { display: inline-flex; align-items: center; min-height: 52px; padding: 0 26px; border-radius: 99px; background: var(--dot); color: #21120c; font-weight: 600; text-decoration: none; transition: background-color .15s; }
+.btn:hover { background: #ff8059; }
+.actions .plain { display: inline-flex; align-items: center; min-height: 44px; }
+
+.waves { position: absolute; right: max(-60px, calc(50% - 660px)); bottom: 0; width: min(54vw, 660px); overflow: visible; }
+.waves .arc { fill: none; stroke: var(--mist); stroke-opacity: .28; stroke-width: 2; }
+.waves text { fill: var(--mist); font-size: 19px; font-weight: 500; stroke: var(--green); stroke-width: 10px; paint-order: stroke; stroke-linejoin: round; }
+.waves .seat { fill: var(--mist); }
+.waves .mark { fill: var(--green); }
+.waves .dot { fill: var(--dot); }
+.wave { animation: siar .7s cubic-bezier(.23, 1, .32, 1) backwards; transform-origin: 60px 560px; }
+.wave:nth-of-type(2) { animation-delay: .12s; } .wave:nth-of-type(3) { animation-delay: .24s; } .wave:nth-of-type(4) { animation-delay: .36s; } .wave:nth-of-type(5) { animation-delay: .48s; }
+@keyframes siar { from { opacity: 0; transform: scale(.72); } }
+
+section.wrap { padding-block: clamp(72px, 9vw, 120px); display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 32px clamp(32px, 6vw, 88px); }
+section + section { border-top: 1px solid var(--line); }
+h2 { font-size: clamp(28px, 3.2vw, 40px); line-height: 1.12; font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
+h3 { font-size: 19px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; }
+.lead { margin-top: 16px; color: var(--muted); }
+.list { display: grid; gap: 32px; list-style: none; }
+.list p { max-width: 36em; margin-top: 4px; color: var(--muted); }
+.steps { counter-reset: s; }
+.steps li { position: relative; padding-left: 56px; counter-increment: s; }
+.steps li::before { content: counter(s); position: absolute; left: 0; top: -4px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 99px; background: var(--green); color: var(--mist); font-weight: 600; font-variant-numeric: tabular-nums; }
+:root[data-theme='dark'] .steps li::before { box-shadow: 0 0 0 1px var(--line); }
+.formats div { display: grid; grid-template-columns: 8em minmax(0, 1fr); gap: 4px 24px; padding: 18px 0; }
+.formats div + div { border-top: 1px solid var(--line); }
+.formats div:first-child { padding-top: 0; }
+.formats dt { font-weight: 600; }
+.formats dd { color: var(--muted); }
+
+footer { border-top: 1px solid var(--line); }
+footer .wrap { padding-block: 36px calc(48px + env(safe-area-inset-bottom)); }
+footer nav { display: flex; flex-wrap: wrap; gap: 4px 28px; }
+footer nav a { display: inline-flex; align-items: center; min-height: 44px; }
+footer p { max-width: 46em; margin-top: 12px; color: var(--muted); font-size: 15px; line-height: 24px; }
+
+@media (max-width: 860px) {
+  .pitch { padding: 56px 0 0; }
+  .pitch p { max-width: 29em; }
+  .waves { position: static; display: block; width: min(560px, 112%); margin: 8px 0 -8px -12px; }
+  .waves text { font-size: 23px; }
+  section.wrap { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .bar { gap: 18px; }
+  .formats div { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .wave { animation: none; } .btn { transition: none; } }
+</style>
+</head>
+<body>
+<header class="hero">
+  <nav class="bar wrap" aria-label="{{.T "Utama" "Main"}}">
+    <a class="brand" href="/"><img src="/icon.svg" alt="" width="32" height="32">Siar</a>
+    {{if .EN}}<a href="/?lang=id" lang="id" hreflang="id">Indonesia</a>{{else}}<a href="/?lang=en" lang="en" hreflang="en">English</a>{{end}}
+    <a href="/login">{{.T "Masuk" "Log in"}}</a>
+  </nav>
+  <div class="wrap">
+    <div class="pitch">
+      <h1>{{.T "Tulis sekali, terbit di semua kanal." "Write once, publish to every channel."}}</h1>
+      <p>{{.T "Siar menjadwalkan dan menerbitkan post ke Instagram, Threads, YouTube, TikTok, dan LinkedIn milik Anda, lalu membantu membalas komentarnya." "Siar schedules and publishes posts to your own Instagram, Threads, YouTube, TikTok and LinkedIn accounts, then helps you reply to the comments."}}</p>
+      <div class="actions">
+        {{if .Registration}}<a class="btn" href="/login">{{.T "Daftar atau masuk" "Sign up or log in"}}</a>{{else}}<a class="btn" href="/login">{{.T "Masuk ke Siar" "Log in to Siar"}}</a>{{end}}
+        <a class="plain" href="#{{.T "cara" "how"}}">{{.T "Lihat cara kerjanya" "See how it works"}}</a>
+      </div>
+    </div>
+  </div>
+  <svg class="waves" viewBox="0 0 620 600" role="img" aria-label="{{.T "Satu post menyebar ke TikTok, Instagram, YouTube, Threads, dan LinkedIn" "One post going out to TikTok, Instagram, YouTube, Threads and LinkedIn"}}">
+    <g class="wave"><path class="arc" d="M60 430a130 130 0 0 1 130 130"/><text x="165" y="457">TikTok</text><circle class="seat" cx="129" cy="450" r="24"/><path class="mark" transform="translate(117.9 438.8) scale(.917)" d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></g>
+    <g class="wave"><path class="arc" d="M60 335a225 225 0 0 1 225 225"/><text x="315" y="516">Instagram</text><circle class="seat" cx="279" cy="509" r="24"/><path class="mark" transform="translate(268.2 498.4) scale(.917)" d="M12 0C8.74 0 8.333.015 7.053.072 5.775.132 4.905.333 4.14.63c-.789.306-1.459.717-2.126 1.384S.935 3.35.63 4.14C.333 4.905.131 5.775.072 7.053.012 8.333 0 8.74 0 12s.015 3.667.072 4.947c.06 1.277.261 2.148.558 2.913.306.788.717 1.459 1.384 2.126.667.666 1.336 1.079 2.126 1.384.766.296 1.636.499 2.913.558C8.333 23.988 8.74 24 12 24s3.667-.015 4.947-.072c1.277-.06 2.148-.262 2.913-.558.788-.306 1.459-.718 2.126-1.384.666-.667 1.079-1.335 1.384-2.126.296-.765.499-1.636.558-2.913.06-1.28.072-1.687.072-4.947s-.015-3.667-.072-4.947c-.06-1.277-.262-2.149-.558-2.913-.306-.789-.718-1.459-1.384-2.126C21.319 1.347 20.651.935 19.86.63c-.765-.297-1.636-.499-2.913-.558C15.667.012 15.26 0 12 0zm0 2.16c3.203 0 3.585.016 4.85.071 1.17.055 1.805.249 2.227.415.562.217.96.477 1.382.896.419.42.679.819.896 1.381.164.422.36 1.057.413 2.227.057 1.266.07 1.646.07 4.85s-.015 3.585-.074 4.85c-.061 1.17-.256 1.805-.421 2.227-.224.562-.479.96-.899 1.382-.419.419-.824.679-1.38.896-.42.164-1.065.36-2.235.413-1.274.057-1.649.07-4.859.07-3.211 0-3.586-.015-4.859-.074-1.171-.061-1.816-.256-2.236-.421-.569-.224-.96-.479-1.379-.899-.421-.419-.69-.824-.9-1.38-.165-.42-.359-1.065-.42-2.235-.045-1.26-.061-1.649-.061-4.844 0-3.196.016-3.586.061-4.861.061-1.17.255-1.814.42-2.234.21-.57.479-.96.9-1.381.419-.419.81-.689 1.379-.898.42-.166 1.051-.361 2.221-.421 1.275-.045 1.65-.06 4.859-.06l.045.03zm0 3.678c-3.405 0-6.162 2.76-6.162 6.162 0 3.405 2.76 6.162 6.162 6.162 3.405 0 6.162-2.76 6.162-6.162 0-3.405-2.76-6.162-6.162-6.162zM12 16c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4zm7.846-10.405c0 .795-.646 1.44-1.44 1.44-.795 0-1.44-.646-1.44-1.44 0-.794.646-1.439 1.44-1.439.793-.001 1.44.645 1.44 1.439z"/></g>
+    <g class="wave"><path class="arc" d="M60 240a320 320 0 0 1 320 320"/><text x="236" y="279">YouTube</text><circle class="seat" cx="200" cy="272" r="24"/><path class="mark" transform="translate(189.3 261.4) scale(.917)" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></g>
+    <g class="wave"><path class="arc" d="M60 145a415 415 0 0 1 415 415"/><text x="423" y="312">Threads</text><circle class="seat" cx="387" cy="305" r="24"/><path class="mark" transform="translate(376.0 293.5) scale(.917)" d="M12.186 24h-.007c-3.581-.024-6.334-1.205-8.184-3.509C2.35 18.44 1.5 15.586 1.472 12.01v-.017c.03-3.579.879-6.43 2.525-8.482C5.845 1.205 8.6.024 12.18 0h.014c2.746.02 5.043.725 6.826 2.098 1.677 1.29 2.858 3.13 3.509 5.467l-2.04.569c-1.104-3.96-3.898-5.984-8.304-6.015-2.91.022-5.11.936-6.54 2.717C4.307 6.504 3.616 8.914 3.589 12c.027 3.086.718 5.496 2.057 7.164 1.43 1.783 3.631 2.698 6.54 2.717 2.623-.02 4.358-.631 5.8-2.045 1.647-1.613 1.618-3.593 1.09-4.798-.31-.71-.873-1.3-1.634-1.75-.192 1.352-.622 2.446-1.284 3.272-.886 1.102-2.14 1.704-3.73 1.79-1.202.065-2.361-.218-3.259-.801-1.063-.689-1.685-1.74-1.752-2.964-.065-1.19.408-2.285 1.33-3.082.88-.76 2.119-1.207 3.583-1.291a13.853 13.853 0 0 1 3.02.142c-.126-.742-.375-1.332-.75-1.757-.513-.586-1.308-.883-2.359-.89h-.029c-.844 0-1.992.232-2.721 1.32L7.734 7.847c.98-1.454 2.568-2.256 4.478-2.256h.044c3.194.02 5.097 1.975 5.287 5.388.108.046.216.094.321.142 1.49.7 2.58 1.761 3.154 3.07.797 1.82.871 4.79-1.548 7.158-1.85 1.81-4.094 2.628-7.277 2.65Zm1.003-11.69c-.242 0-.487.007-.739.021-1.836.103-2.98.946-2.916 2.143.067 1.256 1.452 1.839 2.784 1.767 1.224-.065 2.818-.543 3.086-3.71a10.5 10.5 0 0 0-2.215-.221z"/></g>
+    <g class="wave"><path class="arc" d="M60 50a510 510 0 0 1 510 510"/><text x="351" y="125">LinkedIn</text><circle class="seat" cx="315" cy="118" r="24"/><path class="mark" transform="translate(304.0 107.3) scale(.917)" d="M5 3.2a2.1 2.1 0 1 1 0 4.2 2.1 2.1 0 0 1 0-4.2zM3.2 9h3.6v11.5H3.200zM9 9h3.450v1.570h.05c.48-.91 1.650-1.870 3.400-1.870 3.640 0 4.310 2.400 4.310 5.510v6.290h-3.590v-5.580c0-1.330-.03-3.040-1.850-3.040-1.860 0-2.140 1.450-2.140 2.950v5.670H9z"/></g>
+    <circle class="dot" cx="60" cy="560" r="24"/>
+    <text x="100" y="567">{{.T "Post Anda" "Your post"}}</text>
+  </svg>
+</header>
+
+<main>
+<section class="wrap" id="{{.T "cara" "how"}}">
+  <div><h2>{{.T "Dari tulisan sampai terbit" "From draft to published"}}</h2></div>
+  <ol class="list steps">
+    <li><h3>{{.T "Hubungkan akun Anda" "Connect your accounts"}}</h3><p>{{.T "Anda masuk dan memberi izin di halaman resmi tiap platform. Siar tidak pernah menerima kata sandi media sosial Anda." "You log in and grant access on each platform's own page. Siar never receives your social media passwords."}}</p></li>
+    <li><h3>{{.T "Tulis post dan pilih kanalnya" "Write a post and choose the channels"}}</h3><p>{{.T "Unggah foto atau video, tulis teksnya, lalu atur opsi tiap platform, seperti siapa yang boleh melihat dan berkomentar di TikTok." "Upload photos or a video, write the text, then set each platform's options, such as who can view and comment on TikTok."}}</p></li>
+    <li><h3>{{.T "Terbitkan sekarang atau jadwalkan" "Publish now or schedule it"}}</h3><p>{{.T "Post terjadwal tampil di kalender dan masih bisa diubah atau dipindah sebelum waktunya." "Scheduled posts appear on a calendar, and you can still edit or move them before they go out."}}</p></li>
+    <li><h3>{{.T "Pantau hasilnya" "Check the result"}}</h3><p>{{.T "Setiap kanal punya statusnya sendiri. Bila satu gagal, Anda melihat sebabnya dan bisa mencobanya lagi." "Each channel has its own status. If one fails, you see why and can try it again."}}</p></li>
+  </ol>
+</section>
+
+<section class="wrap">
+  <div><h2>{{.T "Yang bisa diterbitkan" "What you can publish"}}</h2></div>
+  <dl class="formats">
+    <div><dt>Instagram</dt><dd>{{.T "Foto, video, carousel, dan Story untuk akun Business atau Creator" "Photos, videos, carousels and Stories for Business or Creator accounts"}}</dd></div>
+    <div><dt>TikTok</dt><dd>{{.T "Video atau rangkaian foto, dengan pilihan privasi, komentar, Duet, dan Stitch" "A video or a set of photos, with privacy, comment, Duet and Stitch settings"}}</dd></div>
+    <div><dt>YouTube</dt><dd>{{.T "Video dengan judul, deskripsi, tag, dan visibilitas" "Videos with a title, description, tags and visibility"}}</dd></div>
+    <div><dt>Threads</dt><dd>{{.T "Teks, foto, video, dan carousel" "Text, photos, videos and carousels"}}</dd></div>
+    <div><dt>LinkedIn</dt><dd>{{.T "Teks, foto, dan video" "Text, photos and videos"}}</dd></div>
+  </dl>
+</section>
+
+<section class="wrap">
+  <div><h2>{{.T "Setelah post terbit" "After you publish"}}</h2></div>
+  <ul class="list">
+    <li><h3>{{.T "Balas komentar secara otomatis" "Reply to comments automatically"}}</h3><p>{{.T "Buat aturan berdasarkan kata di komentar Instagram, Threads, dan YouTube. Balasan yang ditulis AI menunggu persetujuan Anda, kecuali Anda memilih sebaliknya." "Set rules based on words in Instagram, Threads and YouTube comments. Replies written by AI wait for your approval unless you choose otherwise."}}</p></li>
+    <li><h3>{{.T "Kelola lewat asisten AI" "Work through your AI assistant"}}</h3><p>{{.T "Sambungkan asisten seperti Claude Code atau Cursor untuk menyusun draf, menjadwalkan post, dan membaca metriknya." "Connect an assistant such as Claude Code or Cursor to draft posts, schedule them and read their metrics."}}</p></li>
+  </ul>
+</section>
+
+<section class="wrap">
+  <div><h2>{{.T "Akses tetap di tangan Anda" "You stay in control of access"}}</h2></div>
+  <ul class="list">
+    <li><h3>{{.T "Hanya izin yang diperlukan" "Only the access it needs"}}</h3><p>{{.T "Di TikTok, Siar membaca nama dan foto profil untuk menampilkan akun yang terhubung, dan menerbitkan post yang Anda buat. Izin tambahan hanya diminta saat Anda mengaktifkan fiturnya." "On TikTok, Siar reads your name and profile picture to show which account is connected, and publishes the posts you create. Extra access is requested only when you turn on a feature that needs it."}}</p></li>
+    <li><h3>{{.T "Putuskan kapan saja" "Disconnect at any time"}}</h3><p>{{.T "Token akses langsung dihapus dari Siar. Untuk TikTok, izinnya juga dicabut di akun TikTok Anda." "Access tokens are deleted from Siar right away. For TikTok, access is also revoked on your TikTok account."}}</p></li>
+    <li><h3>{{.T "Hapus semua data Anda" "Delete all your data"}}</h3><p>{{.T "Anda bisa menghapus akun Siar beserta isinya sendiri. Data Anda tidak dijual dan tidak dipakai untuk iklan." "You can delete your Siar account and everything in it yourself. Your data is not sold or used for ads."}} <a href="/data-deletion{{if .EN}}#en{{end}}">{{.T "Cara menghapus data" "How to delete your data"}}</a></p></li>
+  </ul>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav aria-label="{{.T "Informasi" "Information"}}">
+      <a href="/terms{{if .EN}}#en{{end}}">{{.T "Ketentuan layanan" "Terms of Service"}}</a>
+      <a href="/privacy{{if .EN}}#en{{end}}">{{.T "Kebijakan privasi" "Privacy Policy"}}</a>
+      <a href="mailto:{{.Email}}">{{.Email}}</a>
+    </nav>
+    <p>{{.T "Siar tidak berafiliasi dengan Instagram, Threads, YouTube, TikTok, atau LinkedIn." "Siar is not affiliated with Instagram, Threads, YouTube, TikTok or LinkedIn."}}</p>
+  </div>
+</footer>
+</body>
+</html>
