@@ -72,6 +72,8 @@ Alatnya: `list_channels`, `list_media`, `request_media_upload`, `list_posts`, `g
 
 **Keamanan.** Server hanya mendengarkan di `127.0.0.1`; buka ke internet lewat tunnel atau reverse proxy HTTPS. Bila proxy berjalan di mesin lain, isi `TRUSTED_PROXIES` supaya pembatas login mengenali IP asli pengunjung. Lokasi GPS dan metadata lain dihapus dari foto dan video saat diunggah. Kata sandi, sesi perangkat, dan penghapusan akun dikelola di halaman Akun. Token OAuth dienkripsi AES-256-GCM dengan kunci turunan `APP_KEY`. Cadangkan `APP_KEY`: bila hilang, semua kanal harus dihubungkan ulang.
 
+**Deploy.** Setiap push ke `main` menjalankan tes, membuat image ARM64 di GHCR, lalu memasangnya di server lewat `deploy/siar-deploy`; bila versi baru gagal berjalan, versi sebelumnya dipasang lagi. Perubahan `docker-compose.yml`, `.env`, dan `deploy/siar-deploy` tetap harus disalin ke server secara manual.
+
 ## Belum ada
 
 TikTok tidak menyediakan API komentar, LinkedIn tidak membuka komentar dan metrik profil pribadi, dan DM hanya bisa dikirim lewat Instagram; semuanya batasan platform.
